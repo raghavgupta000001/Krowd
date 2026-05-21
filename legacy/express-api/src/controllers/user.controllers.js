@@ -69,7 +69,6 @@ const registerUser = asyncHandler(async(req, res) => {
 
     // 4. Generate Session Token
     let accessToken = user.generateAccessToken(); 
-    console.log(accessToken)
     
     const options = {
         httpOnly: true,
