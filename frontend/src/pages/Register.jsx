@@ -1,8 +1,8 @@
 // src/pages/StudentSignup.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const CLIENT_ID = "1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com";
 
@@ -73,6 +73,9 @@ const Register = () => {
                             />
                         </div>
                         
+                        {import.meta.env.DEV && (
+                            <Link to="/preview" style={{ textAlign: 'center' }}>Preview dashboard without signing in</Link>
+                        )}
                         <p style={styles.footerText}>
                             Not a college student? <br/>
                             Please see an Executive at the registration desk.

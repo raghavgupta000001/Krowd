@@ -1,18 +1,17 @@
-import { useState } from 'react'
-import { BrowserRouter } from 'react-router-dom' // 1. Import BrowserRouter
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Register from './pages/Register'
+import DashboardPreview from './pages/DashboardPreview'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+export default function App() {
   return (
-    // 2. Wrap your app in the BrowserRouter
     <BrowserRouter>
-        <Register />
-        <div>hello</div>
+      <Routes>
+        {import.meta.env.DEV && (
+          <Route path="/preview" element={<DashboardPreview />} />
+        )}
+        <Route path="*" element={<Register />} />
+      </Routes>
     </BrowserRouter>
   )
 }
-
-export default App
