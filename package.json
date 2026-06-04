@@ -4,13 +4,13 @@
   "packageManager": "pnpm@10.32.1",
   "engines": { "node": ">=24 <25" },
   "scripts": {
-    "build": "pnpm -r build",
-    "dev": "pnpm --parallel --filter @eigen/web --filter @eigen/api dev",
+    "build": "corepack pnpm -r build",
+    "dev": "corepack pnpm --parallel --filter @eigen/web --filter @eigen/api dev",
     "lint": "eslint apps/api apps/web/src packages",
     "format:check": "prettier --check apps/api/src apps/web/src packages/*/src",
-    "test": "pnpm -r test",
-    "db:generate": "pnpm --filter @eigen/database generate",
-    "db:migrate": "pnpm --filter @eigen/database migrate"
+    "test": "corepack pnpm -r test",
+    "db:generate": "corepack pnpm --filter @eigen/database generate",
+    "db:migrate": "corepack pnpm --filter @eigen/database migrate"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
