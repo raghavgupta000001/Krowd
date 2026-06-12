@@ -1,16 +1,5 @@
-# React + Vite
+# Eigen web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Follow the [workspace setup](../../README.md) first. The Vite server proxies /api to the NestJS server so browser requests stay on the same origin. Override API_PROXY_TARGET when using another API port.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The local /preview route contains synthetic data. The production build excludes this route. To test the earlier Google sign-in against your own legacy backend, set VITE_LEGACY_API_URL in apps/web/.env.local to its origin and restart Vite. The old service must allow the browser origin. This is optional and separate from the new PostgreSQL service.
