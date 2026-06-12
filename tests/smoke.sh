@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+web=${EIGEN_WEB_URL:-http://127.0.0.1:5180}
+check() {
+  curl -fsS --max-time 15 "$web$1" | grep -F "$2" >/dev/null || {
+    echo "Unexpected response from $web$1" >&2
+    exit 1
+  }
+}
+check / '<div id="root">'
+check /preview '<div id="root">'
+check /api/v2/health '"status":"ok"'
+check /api/v2/ready '"status":"ready"'
+check /api/docs-json '"/api/v2/ready"'
+echo "Eigen web, proxy, API and migrated database are ready."
