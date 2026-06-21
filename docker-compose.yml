@@ -20,6 +20,9 @@ services:
     environment:
       DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/eigen?connect_timeout=3
       PORT: 3000
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com}
+      SUPER_ADMIN_SUB: ${SUPER_ADMIN_SUB:-}
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "127.0.0.1:3100:3000"
     depends_on:
