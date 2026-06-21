@@ -1,1 +1,1 @@
-export { PrismaClient } from '@prisma/client'
+export { PrismaClient, Prisma, Role, type User } from '@prisma/client'
