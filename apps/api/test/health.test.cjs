@@ -23,6 +23,8 @@ test('database failure affects readiness only and recovers without restarting', 
       },
       async $disconnect() {},
     },
+    readConfig({ DATABASE_URL: 'postgresql://localhost/eigen' }),
+    undefined,
     true,
   )
   t.after(() => app.close())

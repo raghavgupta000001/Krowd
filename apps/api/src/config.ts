@@ -1,15 +1,31 @@
 import { z } from 'zod'
 
 const environment = z.object({
+  NODE_ENV: z.enum(['production', 'development', 'test']).default('development'),
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .min(1)
+    .default('1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com'),
+  JWT_SECRET: z.string().min(32).optional(),
+  SUPER_ADMIN_SUB: z.string().min(1).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 })
 
 export function readConfig(env: NodeJS.ProcessEnv) {
-  const parsed = environment.safeParse(env)
+  const parsed = environment.safeParse({
+    ...env,
+    SUPER_ADMIN_SUB: env.SUPER_ADMIN_SUB || undefined,
+    JWT_SECRET: env.JWT_SECRET || undefined,
+  })
   if (!parsed.success) {
     const keys = parsed.error.issues.map((issue) => issue.path.join('.'))
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`)
   }
+  if (parsed.data.NODE_ENV === 'production' && (!parsed.data.JWT_SECRET || !env.GOOGLE_CLIENT_ID)) {
+    throw new Error('Set JWT_SECRET and GOOGLE_CLIENT_ID in production')
+  }
   return parsed.data
 }
+
+export type Config = ReturnType<typeof readConfig>

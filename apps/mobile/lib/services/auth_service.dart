@@ -13,7 +13,6 @@ class AuthService {
     if (!_isInitialized) {
       await _googleSignIn.initialize(
         serverClientId: '1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com',
-        hostedDomain: 'iiitkota.ac.in',
       );
       _isInitialized = true;
     }
