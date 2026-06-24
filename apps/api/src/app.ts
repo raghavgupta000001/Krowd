@@ -1,3 +1,4 @@
+import { Invitations } from './invitations'
 import { Organizations } from './organizations'
 import { OAuth2Client } from 'google-auth-library'
 import cookieParser from 'cookie-parser'
@@ -36,7 +37,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, AccountController, Organizations] })
+@Module({ controllers: [HealthController, AccountController, Invitations, Organizations] })
 class AppModule {}
 
 export async function createApp(
