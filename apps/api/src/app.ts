@@ -1,3 +1,4 @@
+import { Events } from './events'
 import { Invitations } from './invitations'
 import { Organizations } from './organizations'
 import { OAuth2Client } from 'google-auth-library'
@@ -37,7 +38,7 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, AccountController, Invitations, Organizations] })
+@Module({ controllers: [HealthController, AccountController, Events, Invitations, Organizations] })
 class AppModule {}
 
 export async function createApp(
