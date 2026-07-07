@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+if git diff --cached --name-only | grep -Eq '^(apps/(api|web)/src|packages/[^/]+/src)/'; then
+  corepack pnpm lint
+  corepack pnpm format:check
+fi
