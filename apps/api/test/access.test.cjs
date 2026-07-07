@@ -1,0 +1,202 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
+const path = require('node:path')
+const { randomUUID } = require('node:crypto')
+const request = require('supertest')
+const { PrismaClient } = require('@eigen/database')
+const { createApp } = require('../dist/app')
+const { readConfig } = require('../dist/config')
+
+test(
+  'college permissions, invites and revocation with PostgreSQL',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const url = new URL(process.env.TEST_DATABASE_URL)
+    const schema = 'test_' + randomUUID().replaceAll('-', '')
+    url.searchParams.set('schema', schema)
+    const config = readConfig({ DATABASE_URL: url.href, SUPER_ADMIN_SUB: 'owner' })
+    const db = new PrismaClient({ datasourceUrl: url.href })
+    t.after(async () => {
+      await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE')
+      await db.$disconnect()
+    })
+    execFileSync('./node_modules/.bin/prisma', ['migrate', 'deploy'], {
+      cwd: path.resolve(__dirname, '../../../packages/database'),
+      env: { ...process.env, DATABASE_URL: url.href },
+    })
+    const google = {
+      async verifyIdToken({ idToken, audience }) {
+        assert.equal(audience, config.GOOGLE_CLIENT_ID)
+        if (idToken === 'invalid') throw Error()
+        return {
+          getPayload: () => ({
+            sub: idToken,
+            email: idToken + '@example.org',
+            email_verified: idToken !== 'unverified',
+          }),
+        }
+      },
+    }
+    const app = await createApp(db, config, google, true)
+    await app.init()
+    t.after(() => app.close())
+    const server = app.getHttpServer()
+    const agent = () => request.agent(server).set('X-Eigen', 'web')
+    const login = async (googleToken) => {
+      const client = agent()
+      const response = await client.post('/api/v2/auth/google').send({ googleToken }).expect(200)
+      assert.ok(response.headers['set-cookie'].every((c) => c.includes('HttpOnly')))
+      assert.equal(response.body.token, undefined)
+      return client
+    }
+    const v = '/api/v2'
+    const org = v + '/organizations'
+    await request(server)
+      .post(v + '/auth/google')
+      .send({ googleToken: 'owner' })
+      .expect(403)
+    await agent()
+      .get(v + '/me')
+      .expect(401)
+    for (const googleToken of ['invalid', 'unverified'])
+      await agent()
+        .post(v + '/auth/google')
+        .send({ googleToken })
+        .expect(401)
+    const owner = await login('owner'),
+      admin = await login('admin'),
+      visitor = await login('guest'),
+      staff = await login('staff')
+    const adminId = (await admin.get(v + '/me').expect(200)).body.id
+    await admin
+      .patch(v + '/me')
+      .send({ name: 'A', superAdmin: true })
+      .expect(400)
+    await visitor
+      .patch(v + '/me')
+      .send({ name: 'Guest', affiliation: 'Another college' })
+      .expect(200)
+    const create = async (slug) =>
+      (await owner.post(org).send({ name: slug, slug, color: '#223344' }).expect(201)).body.id
+    const a = await create('alpha'),
+      b = await create('beta')
+    await admin.post(org).send({}).expect(403)
+    const invite = async (by, email, role, scopeId = a) =>
+      (
+        await by
+          .post(org + '/' + a + '/invitations')
+          .send({ email: email + '@example.org', role, scopeId })
+          .expect(201)
+      ).body.id
+    const accept = (client, id) => client.post(v + '/invitations/' + id + '/accept')
+    const grant = await invite(owner, 'admin', 'ORG_ADMIN')
+    await accept(visitor, grant).expect(404)
+    await accept(admin, grant).expect(201)
+    await accept(admin, grant).expect(404)
+    await admin.get(org + '/' + b + '/management').expect(403)
+    await admin
+      .patch(org + '/' + b)
+      .send({ name: 'Reset', color: '#101010' })
+      .expect(403)
+    await admin.get(org + '/' + a + '/management').expect(200)
+    const club = async (client, id) =>
+      (
+        await client
+          .post(org + '/' + id + '/clubs')
+          .send({ name: 'Coding' })
+          .expect(201)
+      ).body.id
+    const ca = await club(admin, a),
+      cb = await club(owner, b)
+    await admin
+      .post(org + '/' + a + '/invitations')
+      .send({ email: 'staff@example.org', role: 'CLUB_ADMIN', scopeId: cb })
+      .expect(404)
+    await accept(staff, await invite(admin, 'staff', 'CLUB_ADMIN', ca)).expect(201)
+    await staff.get(org + '/' + b + '/management').expect(403)
+    const details = {
+      title: 'Coding jam',
+      location: 'Lab',
+      startsAt: new Date(Date.now() + 60000),
+      endsAt: new Date(Date.now() + 3600000),
+    }
+    await staff
+      .post(v + '/clubs/' + cb + '/events')
+      .send(details)
+      .expect(403)
+    const event = (
+      await staff
+        .post(v + '/clubs/' + ca + '/events')
+        .send(details)
+        .expect(201)
+    ).body.id
+    await accept(
+      visitor,
+      (
+        await owner
+          .post(org + '/' + b + '/invitations')
+          .send({ email: 'guest@example.org', role: 'PARTICIPANT', scopeId: b })
+          .expect(201)
+      ).body.id,
+    ).expect(201)
+    await visitor.post(v + '/events/' + event + '/join').expect(201)
+    await visitor.post(v + '/events/' + event + '/join').expect(409)
+    const roster = '/api/v1/events/' + event
+    await visitor.get(roster + '/attendees').expect(403)
+    const volunteer = await login('volunteer')
+    await accept(volunteer, await invite(staff, 'volunteer', 'VOLUNTEER', event)).expect(201)
+    await volunteer
+      .patch(v + '/events/' + event)
+      .send(details)
+      .expect(403)
+    const organizer = await login('organizer')
+    await accept(organizer, await invite(staff, 'organizer', 'ORGANIZER', event)).expect(201)
+    await organizer
+      .patch(v + '/events/' + event)
+      .send(details)
+      .expect(200)
+    await organizer.get(org + '/' + a + '/management').expect(403)
+    const mobile = await request(server)
+      .post('/api/v1/users/login/google')
+      .send({ googleToken: 'guest' })
+      .expect(200)
+    const { token, user } = mobile.body.data
+    await request(server)
+      .get(v + '/me')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(200)
+    const scan = () =>
+      volunteer
+        .post(roster + '/scan')
+        .send({ qrCodeIdentifier: user.qrCodeIdentifier, scanType: 'IN' })
+    assert.deepEqual((await Promise.all([scan(), scan()])).map((r) => r.status).sort(), [200, 400])
+    const list = await volunteer.get(roster + '/attendees').expect(200)
+    assert.equal(list.body.data.data[0].user.name, 'Guest')
+    const pending = await invite(admin, 'guest', 'PARTICIPANT')
+    await owner
+      .post(org + '/' + a + '/revoke')
+      .send({ scopeId: a, userId: adminId, role: 'ORG_ADMIN' })
+      .expect(201)
+    await admin.get(org + '/' + a + '/management').expect(403)
+    await accept(visitor, pending).expect(403)
+    const old = await visitor.post(v + '/auth/refresh').expect(204)
+    const cookie = old.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ')
+    await visitor.post(v + '/auth/refresh').expect(204)
+    await agent()
+      .post(v + '/auth/refresh')
+      .set('Cookie', cookie)
+      .expect(401)
+    await visitor.post(v + '/auth/logout-all').expect(204)
+    await request(server)
+      .get(v + '/me')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(401)
+    await agent()
+      .get(v + '/me')
+      .set('Cookie', cookie)
+      .expect(401)
+    await staff.post(v + '/auth/logout').expect(204)
+    await staff.get(v + '/me').expect(401)
+  },
+)

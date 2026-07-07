@@ -1,0 +1,41 @@
+body {
+  margin: 0;
+}
+
+.preview {
+  max-width: 720px;
+  margin: auto;
+  padding: 32px 20px;
+  color: #1f2937;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+.preview header {
+  display: flex;
+  justify-content: space-between;
+  padding: 20px;
+  background: #1f2937;
+  color: white;
+  border-radius: 12px;
+}
+
+.preview a {
+  color: inherit;
+}
+.preview p {
+  color: #475569;
+}
+.preview h2 {
+  font-size: 18px;
+}
+.preview details {
+  background: #f3f4f6;
+  padding: 20px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+.preview summary {
+  cursor: pointer;
+}

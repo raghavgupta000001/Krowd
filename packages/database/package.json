@@ -1,0 +1,13 @@
+{
+  "name": "@eigen/database",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy"
+  },
+  "dependencies": { "@prisma/client": "6.19.2" },
+  "devDependencies": { "prisma": "6.19.2" }
+}
