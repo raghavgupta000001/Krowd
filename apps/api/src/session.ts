@@ -33,7 +33,7 @@ export class Sessions implements CanActivate {
     @Inject('CONFIG') readonly config: Config,
     private google: OAuth2Client,
   ) {
-    this.secret = config.JWT_SECRET ?? random()
+    this.secret = config.JWT_SECRET
   }
 
   private cookieOptions() {

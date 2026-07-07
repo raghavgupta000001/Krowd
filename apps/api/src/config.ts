@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 
 const environment = z.object({
@@ -25,7 +26,10 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   if (parsed.data.NODE_ENV === 'production' && (!parsed.data.JWT_SECRET || !env.GOOGLE_CLIENT_ID)) {
     throw new Error('Set JWT_SECRET and GOOGLE_CLIENT_ID in production')
   }
-  return parsed.data
+  return {
+    ...parsed.data,
+    JWT_SECRET: parsed.data.JWT_SECRET ?? randomBytes(32).toString('base64url'),
+  }
 }
 
 export type Config = ReturnType<typeof readConfig>
