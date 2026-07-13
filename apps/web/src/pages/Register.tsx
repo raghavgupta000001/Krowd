@@ -1,142 +1,92 @@
-import type { CSSProperties } from 'react'
-import { useState } from 'react'
-import { GoogleOAuthProvider, GoogleLogin, type CredentialResponse } from '@react-oauth/google'
-import axios from 'axios'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google'
+import { Link } from 'react-router-dom'
+import { api, message, type Change } from '@/lib/api'
 
-const CLIENT_ID = '1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com'
-
-const Register = () => {
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
-
-  // This runs automatically when the user successfully clicks the Google account popup
-  const handleSuccess = async (credentialResponse: CredentialResponse) => {
-    setError('')
-
-    try {
-      // The 'credential' is the encrypted JWT string containing the user's email/name
-      const googleToken = credentialResponse.credential
-
-      await axios.post(
-        import.meta.env.VITE_LEGACY_API_URL + '/api/v1/users/register/college',
-        { googleToken },
-        {
-          withCredentials: true, // CRITICAL FOR COOKIES
-          headers: { 'Content-Type': 'application/json' },
-        },
-      )
-
-      navigate('/')
-    } catch (err) {
-      setError(
-        axios.isAxiosError(err)
-          ? (err.response?.data?.message ?? 'Could not reach the legacy API.')
-          : 'Sign-in failed.',
-      )
-    }
-  }
-
+export default function Register({
+  change,
+  error,
+  busy,
+}: {
+  change: Change
+  error: string
+  busy: boolean
+}) {
+  const [id, setId] = useState('')
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    api<{ clientId: string }>('/auth/config')
+      .then((r) => setId(r.clientId))
+      .catch((err) => setProblem(message(err)))
+  }, [])
   return (
-    <GoogleOAuthProvider clientId={CLIENT_ID}>
-      <div style={styles.pageContainer}>
-        <div style={styles.card}>
-          <div style={styles.header}>
-            <h1 style={styles.title}>IIIT Kota</h1>
-            <p style={styles.subtitle}>Event Management Portal</p>
-          </div>
-
-          <div style={styles.body}>
-            <p style={styles.instruction}>
-              Only college students can register here. Please use your official{' '}
-              <strong>@iiitkota.ac.in</strong> email address.
-            </p>
-
-            {error && <div style={styles.errorBox}>{error}</div>}
-
-            {/* Official Google Login Button */}
-            <div style={styles.buttonContainer}>
-              <GoogleLogin
-                onSuccess={handleSuccess}
-                onError={() => setError('Google Sign-In popup closed or failed.')}
-                theme="filled_blue"
-                size="large"
-                text="continue_with"
-                shape="rectangular"
-                useOneTap={false} // Prevents the annoying auto-popup banner
-              />
-            </div>
-
-            {import.meta.env.DEV && (
-              <Link to="/preview" style={{ textAlign: 'center' }}>
-                Preview dashboard without signing in
-              </Link>
-            )}
-            <p style={styles.footerText}>
-              Not a college student? <br />
-              Please see an Executive at the registration desk.
-            </p>
-          </div>
+    <main className="signin">
+      <section className="flex min-h-[65vh] flex-col justify-between gap-12 p-8 sm:p-14">
+        <div className="wordmark">
+          Eigen<span>.</span>
         </div>
-      </div>
-    </GoogleOAuthProvider>
+        <div className="mx-auto w-full max-w-sm">
+          <p className="eyebrow">Campus events</p>
+          <h1 className="mt-4 text-5xl font-semibold tracking-tight">Welcome to Eigen.</h1>
+          <p className="mb-8 mt-5 leading-7 text-slate-600">
+            Find events across colleges, join a club’s organizing team and manage your invitations.
+          </p>
+          {id && !busy && (
+            <GoogleOAuthProvider
+              clientId={id}
+              onScriptLoadError={() =>
+                setProblem('Google sign-in could not load. Check your connection and reload.')
+              }
+            >
+              <GoogleLogin
+                onSuccess={({ credential }) => {
+                  setProblem('')
+                  void change('/auth/google', { googleToken: credential })
+                }}
+                onError={() => setProblem('Sign-in was interrupted. Try again.')}
+                text="continue_with"
+                size="large"
+              />
+            </GoogleOAuthProvider>
+          )}
+          {busy && <p role="status">Signing in…</p>}
+          {(error || problem) && <p role="alert">{error || problem}</p>}
+          <p className="mt-5 text-sm text-slate-500">Use any verified Google account.</p>
+        </div>
+        <div className="flex gap-5 text-sm font-medium">
+          {import.meta.env.DEV && <Link to="/preview">Preview dashboard ↗</Link>}
+          <a href="/api/docs">API docs ↗</a>
+        </div>
+      </section>
+      <aside className="art" aria-hidden="true">
+        <svg viewBox="0 0 640 640" className="w-full">
+          <g transform="translate(320 320)">
+            {Array.from({ length: 32 }, (_, i) => (
+              <ellipse
+                key={i}
+                rx="126"
+                ry="264"
+                transform={`rotate(${i * 5.625}) translate(0 42)`}
+                fill="none"
+                stroke="#c8ff60"
+                strokeWidth="2"
+              />
+            ))}
+            <circle r="81" fill="#c8ff60" />
+            {[0, 60, 120].map((a) => (
+              <rect
+                key={a}
+                transform={`rotate(${a})`}
+                x="-9"
+                y="-46"
+                width="18"
+                height="92"
+                fill="#142a2c"
+              />
+            ))}
+          </g>
+        </svg>
+      </aside>
+    </main>
   )
 }
-
-const styles: Record<string, CSSProperties> = {
-  pageContainer: {
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    minHeight: '100vh',
-    backgroundColor: '#f3f4f6',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  card: {
-    backgroundColor: 'white',
-    borderRadius: '12px',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-    width: '100%',
-    maxWidth: '400px',
-    overflow: 'hidden',
-  },
-  header: {
-    backgroundColor: '#1f2937',
-    color: 'white',
-    padding: '24px',
-    textAlign: 'center',
-  },
-  title: { margin: '0 0 8px 0', fontSize: '24px', fontWeight: 'bold' },
-  subtitle: { margin: 0, color: '#9ca3af', fontSize: '14px' },
-  body: { padding: '32px 24px', display: 'flex', flexDirection: 'column', gap: '20px' },
-  instruction: {
-    margin: 0,
-    color: '#4b5563',
-    fontSize: '14px',
-    textAlign: 'center',
-    lineHeight: '1.5',
-  },
-  errorBox: {
-    backgroundColor: '#fee2e2',
-    color: '#b91c1c',
-    padding: '12px',
-    borderRadius: '6px',
-    fontSize: '14px',
-    textAlign: 'center',
-    border: '1px solid #f87171',
-  },
-  buttonContainer: {
-    display: 'flex',
-    justifyContent: 'center',
-    width: '100%',
-  },
-  footerText: {
-    margin: '16px 0 0 0',
-    color: '#6b7280',
-    fontSize: '12px',
-    textAlign: 'center',
-    lineHeight: '1.6',
-  },
-}
-
-export default Register
