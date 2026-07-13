@@ -1,6 +1,6 @@
 # Mobile API compatibility
 
-The Flutter client still targets the deployed Express service. Keep that deployment on the old revision until the replacement passes these checks. The archived service now lives in legacy/express-api. Phase 0 only boots the v2 infrastructure.
+The Flutter client still targets the deployed Express service. Keep that deployment on the old revision until the replacement passes these checks. The archived service now lives in legacy/express-api. Phase 1 supports the authentication, individual event roster, attendee and scan routes below. Team support and the mobile deployment cutover remain future work. The mobile bearer token lasts seven days. POST /users/logout with the bearer token to invalidate it on the new backend.
 
 Paths below are relative to /api/v1. JSON responses use a data envelope and a message string. Authenticate event requests with Authorization Bearer and the token returned at login. IDs are opaque strings, including fields named _id.
 
