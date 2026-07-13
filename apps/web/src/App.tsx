@@ -1,3 +1,4 @@
+import Manage from './pages/Manage'
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import {
@@ -103,6 +104,8 @@ function Portal() {
   const { profile, colleges, inbox } = data
   const college =
     colleges.find((c) => c.id === selected) ?? colleges.find((c) => c.role) ?? colleges[0]
+  const manage =
+    profile.superAdmin || college?.role === 'ORG_ADMIN' || college?.clubs.some((c) => c.admin)
   const switchCampus = (id: string) => {
     select(id)
     setNotice('')
@@ -126,6 +129,7 @@ function Portal() {
             <NavLink to="/dashboard">Events</NavLink>
             <NavLink to="/invites">Invitations ({inbox.length})</NavLink>
             <NavLink to="/profile">Profile</NavLink>
+            {manage && <NavLink to="/manage">Manage</NavLink>}
           </nav>
           <Button
             className="ml-auto"
@@ -171,6 +175,14 @@ function Portal() {
         )}
         <fieldset disabled={busy} className="min-w-0">
           <Routes>
+            {manage && (
+              <Route
+                path="/manage"
+                element={
+                  <Manage key={college?.id} profile={profile} college={college} change={change} />
+                }
+              />
+            )}
             <Route
               path="/profile"
               element={
