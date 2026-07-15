@@ -31,6 +31,7 @@ model User {
   memberships      OrganizationMembership[]
   clubs            ClubMembership[]
   duties           Assignment[]
+  saved            SavedEvent[]
   registrations    Registration[]
   audit            AuditLog[]
   sent             Invitation[]
@@ -96,9 +97,18 @@ model Event {
   endsAt        DateTime       @db.Timestamptz(3)
   location      String
   published     Boolean        @default(false)
+  category      String         @default("Other")
+  description   String         @default("")
+  opensAt       DateTime?      @db.Timestamptz(3)
+  closesAt      DateTime?      @db.Timestamptz(3)
+  cancelledAt   DateTime?      @db.Timestamptz(3)
+  archivedAt    DateTime?      @db.Timestamptz(3)
+  poster        Poster?
+  saves         SavedEvent[]
   staff         Assignment[]
   registrations Registration[]
 
+  @@index([published, startsAt, id])
   @@index([clubId])
 }
 
@@ -157,4 +167,20 @@ model AuditLog {
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
+}
+
+model Poster {
+  eventId String @id @db.Uuid
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bytes   Bytes
+}
+
+model SavedEvent {
+  userId  String   @db.Uuid
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId String   @db.Uuid
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  savedAt DateTime @default(now())
+
+  @@id([userId, eventId])
 }
