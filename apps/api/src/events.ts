@@ -1,6 +1,9 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
+  UploadedFile,
+  UseInterceptors,
   Controller,
   Get,
   HttpCode,
@@ -16,14 +19,7 @@ import { audit, managesClub, requireAccess } from './access'
 import { Current, Sessions, type Actor } from './session'
 import { parse } from './input'
 
-const details = z
-  .strictObject({
-    title: z.string().trim().min(2).max(100),
-    location: z.string().trim().min(1).max(150),
-    startsAt: z.iso.datetime(),
-    endsAt: z.iso.datetime(),
-  })
-  .refine((v) => Date.parse(v.startsAt) < Date.parse(v.endsAt), { path: ['endsAt'] })
+import { accepting, discoverable, PosterUpload, readEvent } from './event-input'
 
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -51,43 +47,110 @@ export class Events {
   }
 
   @Post('api/v2/clubs/:id/events')
+  @UseInterceptors(PosterUpload)
   async publish(
     @Current() actor: Actor,
     @Param('id', ParseUUIDPipe) clubId: string,
     @Body() body: unknown,
+    @UploadedFile() file?: { buffer: Buffer },
   ) {
     const club = await this.db.club.findUniqueOrThrow({ where: { id: clubId } })
     requireAccess(await managesClub(this.db, actor, club))
-    const data = parse(details, body)
+    const { data, poster } = await readEvent(body, file)
     return this.db.$transaction(async (tx) => {
-      const event = await tx.event.create({ data: { ...data, clubId, published: true } })
+      const event = await tx.event.create({
+        data: { published: true, ...data, clubId, poster: poster ? { create: poster } : undefined },
+      })
       await tx.auditLog.create({
-        data: audit(actor.user.id, club.organizationId, 'event.published', event.id),
+        data: audit(
+          actor.user.id,
+          club.organizationId,
+          event.published ? 'event.published' : 'event.drafted',
+          event.id,
+        ),
       })
       return event
     })
   }
 
   @Patch('api/v2/events/:id')
+  @UseInterceptors(PosterUpload)
   async edit(
     @Current() actor: Actor,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
+    @UploadedFile() file?: { buffer: Buffer },
   ) {
-    const { club } = await this.staff(actor, id, true)
+    const { club, published } = await this.staff(actor, id, true)
+    const { data, poster } = await readEvent(body, file)
+    if (published && data.published === false)
+      throw new ConflictException('Published events can only be cancelled')
+
     const [event] = await this.db.$transaction([
-      this.db.event.update({ where: { id }, data: parse(details, body) }),
+      this.db.event.update({
+        where: { id, published, cancelledAt: null, archivedAt: null, endsAt: { gt: new Date() } },
+        data: {
+          ...data,
+          poster: poster ? { upsert: { create: poster, update: poster } } : undefined,
+        },
+      }),
       this.db.auditLog.create({
-        data: audit(actor.user.id, club.organizationId, 'event.updated', id),
+        data: audit(
+          actor.user.id,
+          club.organizationId,
+          !published && data.published ? 'event.published' : 'event.updated',
+          id,
+        ),
       }),
     ])
     return event
   }
 
+  @Post('api/v2/events/:id/transition')
+  async transition(
+    @Current() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const { club } = await this.staff(actor, id, true)
+    const { action } = parse(
+      z.strictObject({ action: z.enum(['publish', 'cancel', 'archive']) }),
+      body,
+    )
+    const now = new Date()
+    const scope = { id, archivedAt: null }
+    const transition =
+      action === 'archive'
+        ? {
+            where: {
+              ...scope,
+              OR: [{ endsAt: { lte: now } }, { cancelledAt: { not: null } }, { published: false }],
+            },
+            data: { archivedAt: now },
+          }
+        : {
+            where: {
+              ...scope,
+              published: action === 'cancel',
+              endsAt: { gt: now },
+              cancelledAt: null,
+            },
+            data: action === 'publish' ? { published: true } : { cancelledAt: now },
+          }
+    return this.db.$transaction(async (tx) => {
+      const result = await tx.event.updateMany({ where: transition.where, data: transition.data })
+      if (!result.count) throw new ConflictException('Event cannot change to this state')
+      await tx.auditLog.create({
+        data: audit(actor.user.id, club.organizationId, 'event.' + action, id),
+      })
+      return { id }
+    })
+  }
+
   @Get('api/v2/organizations/:org/events')
   async browse(@Current() { user }: Actor, @Param('org', ParseUUIDPipe) organizationId: string) {
     const events = await this.db.event.findMany({
-      where: { published: true, club: { organizationId }, endsAt: { gt: new Date() } },
+      where: { ...discoverable, club: { organizationId }, endsAt: { gt: new Date() } },
       orderBy: { startsAt: 'asc' },
       include: {
         club: { select: { name: true } },
@@ -100,8 +163,9 @@ export class Events {
   @Post('api/v2/events/:id/join')
   join(@Current() { user }: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
     return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id=${eventId}::uuid FOR UPDATE`
       const event = await tx.event.findFirstOrThrow({
-        where: { id: eventId, published: true, endsAt: { gt: new Date() } },
+        where: { id: eventId, ...accepting(new Date()) },
         include: { club: true },
       })
       const entry = await tx.registration.create({ data: { userId: user.id, eventId } })
@@ -116,15 +180,20 @@ export class Events {
   async roster(@Current() { user, superAdmin }: Actor) {
     const current = { userId: user.id }
     const events = await this.db.event.findMany({
-      where: superAdmin
-        ? {}
-        : {
-            OR: [
-              { staff: { some: current } },
-              { club: { members: { some: current } } },
-              { club: { organization: { members: { some: { ...current, role: 'ORG_ADMIN' } } } } },
-            ],
-          },
+      where: {
+        ...discoverable,
+        ...(superAdmin
+          ? {}
+          : {
+              OR: [
+                { staff: { some: current } },
+                { club: { members: { some: current } } },
+                {
+                  club: { organization: { members: { some: { ...current, role: 'ORG_ADMIN' } } } },
+                },
+              ],
+            }),
+      },
       include: { club: true },
       orderBy: { startsAt: 'asc' },
     })
@@ -165,7 +234,8 @@ export class Events {
     @Param('id', ParseUUIDPipe) eventId: string,
     @Body() body: unknown,
   ) {
-    const { club } = await this.staff(actor, eventId)
+    const { club, published, cancelledAt, archivedAt } = await this.staff(actor, eventId)
+    if (!published || cancelledAt || archivedAt) throw new ConflictException('Inactive event')
     const { qrCodeIdentifier, scanType } = parse(
       z.strictObject({ qrCodeIdentifier: z.uuid(), scanType: z.enum(['IN', 'OUT']) }),
       body,
