@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
@@ -212,7 +213,14 @@ export class Events {
     }
   }
 
-  @Get('api/v1/events/:id/attendees')
+  @Get('api/v2/studio/:id/poster')
+  async preview(@Current() actor: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
+    await this.staff(actor, eventId, true)
+    const image = await this.db.poster.findUniqueOrThrow({ where: { eventId } })
+    return new StreamableFile(Buffer.from(image.bytes), { type: 'image/webp' })
+  }
+
+  @Get(['api/v1/events/:id/attendees', 'api/v2/studio/:id/attendees'])
   async attendees(@Current() actor: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
     await this.staff(actor, eventId)
     const entries = await this.db.registration.findMany({

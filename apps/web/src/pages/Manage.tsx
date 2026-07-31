@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState, useEffect, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { api, message, roleName, type Change, type College, type Profile } from '@/lib/api'
@@ -140,50 +141,9 @@ export default function Manage({ college, change, profile }: Props) {
             </form>
           )}
           {info.clubs.length > 0 && (
-            <form
-              className="stack panel"
-              onSubmit={async (e) => {
-                const form = e.currentTarget
-                const { clubId, startsAt, endsAt, ...rest } = fields(e)
-                if (
-                  await change('/clubs/' + clubId + '/events', {
-                    ...rest,
-                    startsAt: new Date(String(startsAt)).toISOString(),
-                    endsAt: new Date(String(endsAt)).toISOString(),
-                  })
-                )
-                  form.reset()
-              }}
-            >
-              <h2>Publish a public event</h2>
-              <label>
-                Host club
-                <select name="clubId">
-                  {info.clubs.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Title
-                <input name="title" required minLength={2} />
-              </label>
-              <label>
-                Venue
-                <input name="location" required />
-              </label>
-              <label>
-                Starts (local time)
-                <input name="startsAt" type="datetime-local" required />
-              </label>
-              <label>
-                Ends (local time)
-                <input name="endsAt" type="datetime-local" required />
-              </label>
-              <Button>Publish event</Button>
-            </form>
+            <Button asChild>
+              <Link to="/studio">Open event studio</Link>
+            </Button>
           )}
           {profile.superAdmin && (
             <details>

@@ -100,12 +100,12 @@ async function start() {
       return res.sendStatus(403)
     res.set(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     )
     if (req.path.startsWith('/api/')) return next()
     if (req.path === '/demo' || req.path === '/') return res.send(chooser)
     if (req.path === '/demo.js') return res.type('js').send(script)
-    if (/^\/assets\/[\w.-]+\.(js|css)$/.test(req.path))
+    if (/^\/assets\/[\w.-]+\.(js|css|webp|woff2)$/.test(req.path))
       return res.sendFile(path.join(web, req.path))
     return res.send(index)
   })
