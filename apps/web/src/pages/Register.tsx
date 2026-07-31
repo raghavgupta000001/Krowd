@@ -22,9 +22,9 @@ export default function Register({
   return (
     <main className="signin">
       <section className="flex min-h-[65vh] flex-col justify-between gap-12 p-8 sm:p-14">
-        <div className="wordmark">
+        <Link to="/" className="wordmark">
           Eigen<span>.</span>
-        </div>
+        </Link>
         <div className="mx-auto w-full max-w-sm">
           <p className="eyebrow">Campus events</p>
           <h1 className="mt-4 text-5xl font-semibold tracking-tight">Welcome to Eigen.</h1>
@@ -55,7 +55,7 @@ export default function Register({
         </div>
         <div className="flex gap-5 text-sm font-medium">
           {import.meta.env.DEV && <Link to="/preview">Preview dashboard ↗</Link>}
-          <a href="/api/docs">API docs ↗</a>
+          <Link to="/">Explore events ↗</Link>
         </div>
       </section>
       <aside className="art" aria-hidden="true">

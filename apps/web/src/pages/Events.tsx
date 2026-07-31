@@ -94,7 +94,10 @@ export function Grid({ items, reader }: { items: Listing[]; reader: Reader }) {
                 {status !== 'Open' && <b>{status}</b>} {!!joined && <b>Registered</b>}
               </div>
             </Link>
-            <Save event={event} reader={reader} />
+            {((!event.cancelledAt && !event.archivedAt) ||
+              reader.library?.some((e) => e.id === event.id && e.saves.length)) && (
+              <Save event={event} reader={reader} />
+            )}
           </article>
         )
       })}
@@ -129,7 +132,10 @@ function Spotlight({ items, reader }: { items: Listing[]; reader: Reader }) {
           <Link to={'/events/' + event.id}>
             View event <ArrowRight size={18} />
           </Link>
-          <Save event={event} reader={reader} />
+          {((!event.cancelledAt && !event.archivedAt) ||
+            reader.library?.some((e) => e.id === event.id && e.saves.length)) && (
+            <Save event={event} reader={reader} />
+          )}
         </div>
       </div>
       {items.length > 1 && (

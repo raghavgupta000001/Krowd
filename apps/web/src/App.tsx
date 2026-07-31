@@ -1,3 +1,4 @@
+import { Detail, Library, Campuses } from './pages/Directory'
 import './App.css'
 import Header from './pages/Header'
 import type { Personal } from './lib/catalog'
@@ -85,7 +86,7 @@ function Portal() {
       if (path === '/auth/google') navigate(state?.back || (pathname === '/login' ? '/' : pathname))
       else if (path.endsWith('/accept')) {
         select(result?.organizationId ?? '')
-        navigate('/manage')
+        navigate('/')
       } else if (path === '/organizations') {
         select(result?.id ?? '')
         navigate('/manage')
@@ -120,11 +121,13 @@ function Portal() {
     colleges.some((c) => c.clubs.some((k) => k.duties.some((d) => d.role === 'ORGANIZER')))
   const reader = { library: data?.library, change }
   const publicPage =
+    (!!data && ['/saved', '/my-events'].includes(pathname)) ||
     pathname === '/' ||
     pathname === '/dashboard' ||
     /^\/(events|clubs|campuses)(\/|$)/.test(pathname)
+  if (!data && !publicPage) return <Register change={change} error={error} busy={busy} />
   const authenticated = () => {
-    if (!data) return <Register change={change} error={error} busy={busy} />
+    if (!data) return null
     const { profile, inbox } = data
     const switchCampus = (id: string) => {
       select(id)
@@ -271,7 +274,15 @@ function Portal() {
         <main className="shell">
           {error && <p role="alert">{error}</p>}
           <fieldset className="min-w-0" disabled={busy}>
-            <Events reader={reader} />
+            <Routes>
+              <Route path="/events/:id" element={<Detail reader={reader} />} />
+              <Route path="/campuses" element={<Campuses reader={reader} />} />
+              <Route path="/campuses/:campus" element={<Campuses reader={reader} />} />
+              <Route path="/clubs/:club" element={<Campuses reader={reader} />} />
+              <Route path="/saved" element={<Library reader={reader} saved />} />
+              <Route path="/my-events" element={<Library reader={reader} />} />
+              <Route path="*" element={<Events reader={reader} />} />
+            </Routes>
           </fieldset>
         </main>
       ) : (
