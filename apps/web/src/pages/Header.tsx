@@ -1,3 +1,4 @@
+import Shortcuts from './Shortcuts'
 import { Asterisk, Bookmark, Building2, Compass, Ticket, ArrowUpRight } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import type { Change, Profile } from '@/lib/api'
@@ -42,6 +43,7 @@ export default function Header({
           {studio && <NavLink to="/studio">Studio</NavLink>}
         </nav>
         <div className="nav-action">
+          <Shortcuts studio={studio} manage={manage} />
           {profile ? (
             <details>
               <summary>{profile.name.slice(0, 16)} ▾</summary>

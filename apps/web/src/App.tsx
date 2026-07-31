@@ -83,6 +83,11 @@ function Portal() {
         navigate('/')
         return true
       }
+      if (data && (path.endsWith('/bookmark') || path.endsWith('/join'))) {
+        const library = await api<Personal[]>('/me/events')
+        setData({ ...data, library })
+        return true
+      }
       setData(await workspace())
       if (path === '/auth/google') navigate(state?.back || (pathname === '/login' ? '/' : pathname))
       else if (path.endsWith('/accept')) {
@@ -110,13 +115,11 @@ function Portal() {
       </p>
     )
   const colleges = data?.colleges ?? []
-  const college =
-    colleges.find((c) => c.id === selected) ??
-    colleges.find((c) => c.role === 'ORG_ADMIN' || c.clubs.some((k) => k.admin)) ??
-    colleges[0]
-  const manage =
-    data?.profile.superAdmin ||
-    colleges.some((c) => c.role === 'ORG_ADMIN' || c.clubs.some((k) => k.admin))
+  const managedColleges = colleges.filter(
+    (c) => data?.profile.superAdmin || c.role === 'ORG_ADMIN' || c.clubs.some((k) => k.admin),
+  )
+  const college = managedColleges.find((c) => c.id === selected) ?? managedColleges[0]
+  const manage = !!data?.profile.superAdmin || managedColleges.length > 0
   const studio =
     manage ||
     colleges.some((c) => c.clubs.some((k) => k.duties.some((d) => d.role === 'ORGANIZER')))
@@ -151,18 +154,11 @@ function Portal() {
                   value={college.id}
                   onChange={(e) => switchCampus(e.target.value)}
                 >
-                  {colleges
-                    .filter(
-                      (c) =>
-                        profile.superAdmin ||
-                        c.role === 'ORG_ADMIN' ||
-                        c.clubs.some((k) => k.admin),
-                    )
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                  {managedColleges.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}

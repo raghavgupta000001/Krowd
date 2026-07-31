@@ -266,6 +266,10 @@ export default function Studio({ change }: { change: Change }) {
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p>Loading studio…</p>
   const { clubs, events } = data
+  const ranked = events
+    .filter((e) => e._count.registrations > 0 && !e.cancelledAt)
+    .sort((a, b) => b._count.registrations - a._count.registrations)
+    .slice(0, 5)
   const close = () => {
     set(undefined)
     refresh(revision + 1)
@@ -304,6 +308,31 @@ export default function Studio({ change }: { change: Change }) {
           </div>
         ))}
       </div>
+      {ranked.length > 0 && (
+        <figure className="panel stack">
+          <figcaption className="font-bold">Top events by registrations</figcaption>
+          {ranked.map((event) => (
+            <div key={event.id}>
+              <div className="flex justify-between gap-4 text-sm">
+                <span>
+                  {event.title} · {event.club.name}
+                </span>
+                <b>{event._count.registrations}</b>
+              </div>
+              <div aria-hidden="true" className="mt-1 rounded-full bg-slate-200">
+                <div
+                  className="rounded-full h-2"
+                  style={{
+                    backgroundColor: event.club.organization.color,
+                    width:
+                      (100 * event._count.registrations) / ranked[0]!._count.registrations + '%',
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </figure>
+      )}
       {!clubs.length && !events.length && (
         <p>
           Add a club in{' '}
