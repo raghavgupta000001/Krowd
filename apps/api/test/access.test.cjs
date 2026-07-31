@@ -173,6 +173,96 @@ test(
     assert.deepEqual((await Promise.all([scan(), scan()])).map((r) => r.status).sort(), [200, 400])
     const list = await volunteer.get(roster + '/attendees').expect(200)
     assert.equal(list.body.data.data[0].user.name, 'Guest')
+    await t.test('public discovery, private drafts and registration windows', async () => {
+      const catalog = v + '/catalog'
+      const createPath = v + '/clubs/' + ca + '/events'
+      const poster = await require('sharp')({
+        create: { width: 64, height: 36, channels: 3, background: 'blue' },
+      })
+        .png()
+        .toBuffer()
+      const body = {
+        ...details,
+        title: 'Invitation only rehearsal',
+        category: 'Music',
+        description: 'Studio test',
+        published: false,
+        opensAt: new Date(Date.now() + 180000),
+      }
+      await staff
+        .post(createPath)
+        .field('event', JSON.stringify(body))
+        .attach('poster', Buffer.from('not an image'), 'image.png')
+        .expect(400)
+      await staff
+        .post(createPath)
+        .send({ ...body, closesAt: details.startsAt })
+        .expect(400)
+      const draft = (
+        await staff
+          .post(createPath)
+          .field('event', JSON.stringify(body))
+          .attach('poster', poster, 'poster.png')
+          .expect(201)
+      ).body
+      const url = v + '/events/' + draft.id
+      const browse = () =>
+        request(server)
+          .get(catalog)
+          .query({ campus: a, club: ca, q: 'REHEARSAL', category: 'Music' })
+          .expect(200)
+      assert.equal((await browse()).body.total, 0)
+      await request(server).get(url).expect(404)
+      await request(server)
+        .get(url + '/poster')
+        .expect(404)
+      await visitor.get(v + '/studio/' + draft.id + '/poster').expect(403)
+      await staff
+        .get(v + '/studio/' + draft.id + '/poster')
+        .expect('Content-Type', /image\/webp/)
+        .expect(200)
+      await visitor.put(url + '/bookmark').expect(404)
+      await visitor
+        .post(url + '/transition')
+        .send({ action: 'publish' })
+        .expect(403)
+      await staff
+        .post(url + '/transition')
+        .send({ action: 'publish' })
+        .expect(201)
+      assert.equal((await browse()).body.total, 1)
+      const publicView = (await request(server).get(url).expect(200)).body
+      for (const field of ['registrations', 'staff', 'saves'])
+        assert.equal(publicView[field], undefined)
+      await request(server)
+        .get(url + '/poster')
+        .expect(200)
+      await visitor.post(url + '/join').expect(404)
+      await visitor.put(url + '/bookmark').expect(200)
+      await visitor.put(url + '/bookmark').expect(200)
+      assert.equal(
+        (await visitor.get(v + '/me/events')).body.filter((e) => e.saves.length).length,
+        1,
+      )
+      assert.equal((await admin.get(v + '/me/events')).body.length, 0)
+      assert.equal((await visitor.get(v + '/studio')).body.events.length, 0)
+      await visitor.delete(url + '/bookmark').expect(200)
+      await staff
+        .post(url + '/transition')
+        .send({ action: 'archive' })
+        .expect(409)
+      await staff
+        .post(url + '/transition')
+        .send({ action: 'cancel' })
+        .expect(201)
+      await staff
+        .post(url + '/transition')
+        .send({ action: 'archive' })
+        .expect(201)
+      assert.equal((await browse()).body.total, 0)
+      await visitor.post(url + '/join').expect(404)
+    })
+
     const pending = await invite(admin, 'guest', 'PARTICIPANT')
     await owner
       .post(org + '/' + a + '/revoke')

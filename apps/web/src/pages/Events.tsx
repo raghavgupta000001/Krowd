@@ -164,30 +164,22 @@ function Spotlight({ items, reader }: { items: Listing[]; reader: Reader }) {
 export default function Events({ reader }: { reader: Reader }) {
   const [params, set] = useSearchParams()
   const { data: directory } = useResource<Directory>('/campuses')
-  const [search, update] = useState(params.get('q') ?? '')
-  const [show, setShow] = useState(false)
+  const [pending, update] = useState<{ source: string; text: string }>()
+  const [show, setShow] = useState(params.has('campus') || params.has('day'))
   const query = params.get('q') ?? ''
+  const search = pending?.source === query ? pending.text : query
   useEffect(() => {
     const timeout = setTimeout(() => {
-      if (search.trim() === query) return
+      if (search.trim() === query || !pending) return
       const next = new URLSearchParams(params)
       next.delete('page')
       if (search.trim()) next.set('q', search.trim())
       else next.delete('q')
       set(next, { replace: true })
+      update(undefined)
     }, 250)
     return () => clearTimeout(timeout)
-  }, [search, query, params, set])
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        document.getElementById('event-search')?.focus()
-      }
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [])
+  }, [search, query, params, set, pending])
   const updateFilter = (name: string, value: string) => {
     const next = new URLSearchParams(params)
     if (name !== 'page') next.delete('page')
@@ -210,7 +202,7 @@ export default function Events({ reader }: { reader: Reader }) {
   const { data, error } = useResource<Results>('/catalog?' + filters.toString())
   const page = Number(params.get('page') ?? 1)
   const clear = () => {
-    update('')
+    update(undefined)
     set({})
   }
   const items = data?.items ?? []
@@ -232,7 +224,7 @@ export default function Events({ reader }: { reader: Reader }) {
               placeholder="Search events, clubs, colleges..."
               value={search}
               maxLength={100}
-              onChange={(e) => update(e.target.value)}
+              onChange={(e) => update({ source: query, text: e.target.value })}
             />
             <kbd>Ctrl K</kbd>
           </label>
@@ -254,7 +246,7 @@ export default function Events({ reader }: { reader: Reader }) {
             Filters{params.has('campus') || day ? ' •' : ''}
           </button>
         </div>
-        {(show || day || params.has('campus')) && (
+        {show && (
           <div className="advanced">
             <label>
               College
