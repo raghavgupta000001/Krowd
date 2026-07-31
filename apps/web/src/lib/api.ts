@@ -19,16 +19,6 @@ export type College = {
   }[]
 }
 export type Invitation = { id: string; role: string; scope: string; organization: string }
-export type CampusEvent = {
-  id: string
-  title: string
-  location: string
-  startsAt: string
-  endsAt: string
-  club: { name: string }
-  clubId: string
-  joined: boolean
-}
 export type Change = (path: string, data?: unknown, method?: string) => Promise<boolean>
 
 let refreshing: Promise<Response> | undefined
@@ -42,8 +32,16 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  const headers = { 'Content-Type': 'application/json', 'X-Eigen': 'web' }
-  const send = () => fetch('/api/v2' + path, { method, headers, body: JSON.stringify(data) })
+  const headers = {
+    'X-Eigen': 'web',
+    ...(data instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+  }
+  const send = () =>
+    fetch('/api/v2' + path, {
+      method,
+      headers,
+      body: data instanceof FormData ? data : JSON.stringify(data),
+    })
   let response = await send()
   if (response.status === 401 && path !== '/auth/google') {
     refreshing ??= fetch('/api/v2/auth/refresh', { method: 'POST', headers }).finally(() => {

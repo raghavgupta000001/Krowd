@@ -1,3 +1,4 @@
+import Studio from './pages/Studio'
 import { Detail, Library, Campuses } from './pages/Directory'
 import './App.css'
 import Header from './pages/Header'
@@ -174,6 +175,7 @@ function Portal() {
           )}
           <fieldset disabled={busy} className="min-w-0">
             <Routes>
+              {studio && <Route path="/studio" element={<Studio change={change} />} />}
               {manage && (
                 <Route
                   path="/manage"
