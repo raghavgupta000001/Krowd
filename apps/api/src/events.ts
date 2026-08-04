@@ -1,6 +1,17 @@
 import {
+  allocate,
+  confirmedCount,
+  command,
+  lockEvent,
+  notify,
+  promote,
+  validateRules,
+} from './seats'
+import {
   BadRequestException,
   Body,
+  Headers,
+  Delete,
   ConflictException,
   UploadedFile,
   UseInterceptors,
@@ -58,6 +69,7 @@ export class Events {
     const club = await this.db.club.findUniqueOrThrow({ where: { id: clubId } })
     requireAccess(await managesClub(this.db, actor, club))
     const { data, poster } = await readEvent(body, file)
+    validateRules({ capacity: null, minTeamSize: 1, maxTeamSize: 1, ...data })
     return this.db.$transaction(async (tx) => {
       const event = await tx.event.create({
         data: { published: true, ...data, clubId, poster: poster ? { create: poster } : undefined },
@@ -87,24 +99,40 @@ export class Events {
     if (published && data.published === false)
       throw new ConflictException('Published events can only be cancelled')
 
-    const [event] = await this.db.$transaction([
-      this.db.event.update({
+    return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, id)
+      const previous = await tx.event.findUniqueOrThrow({ where: { id } })
+      const next = { ...previous, ...data }
+      validateRules(next)
+      if (
+        (previous.minTeamSize !== next.minTeamSize || previous.maxTeamSize !== next.maxTeamSize) &&
+        (await tx.registration.findFirst({ where: { eventId: id } }))
+      )
+        throw new ConflictException('Team size is fixed while participants are enrolled')
+      if (next.capacity !== null && next.capacity < (await confirmedCount(tx, id)))
+        throw new ConflictException('Capacity cannot be below confirmed attendance')
+      const event = await tx.event.update({
         where: { id, published, cancelledAt: null, archivedAt: null, endsAt: { gt: new Date() } },
         data: {
           ...data,
           poster: poster ? { upsert: { create: poster, update: poster } } : undefined,
         },
-      }),
-      this.db.auditLog.create({
+      })
+      if (
+        event.published &&
+        (await tx.event.findFirst({ where: { id, ...accepting(new Date()) } }))
+      )
+        await promote(tx, event)
+      await tx.auditLog.create({
         data: audit(
           actor.user.id,
           club.organizationId,
-          !published && data.published ? 'event.published' : 'event.updated',
+          !published && event.published ? 'event.published' : 'event.updated',
           id,
         ),
-      }),
-    ])
-    return event
+      })
+      return event
+    })
   }
 
   @Post('api/v2/events/:id/transition')
@@ -162,19 +190,49 @@ export class Events {
   }
 
   @Post('api/v2/events/:id/join')
-  join(@Current() { user }: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
-    return this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Event" WHERE id=${eventId}::uuid FOR UPDATE`
-      const event = await tx.event.findFirstOrThrow({
-        where: { id: eventId, ...accepting(new Date()) },
-        include: { club: true },
-      })
-      const entry = await tx.registration.create({ data: { userId: user.id, eventId } })
-      await tx.auditLog.create({
-        data: audit(user.id, event.club.organizationId, 'event.joined', eventId),
-      })
-      return entry
+  join(
+    @Current() { user }: Actor,
+    @Param('id', ParseUUIDPipe) eventId: string,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return command(this.db, eventId, user.id, key, 'event.joined', null, async (tx, event) => {
+      if (event.minTeamSize !== 1) throw new ConflictException('Join a team for this event')
+      if (
+        await tx.registration.findUnique({
+          where: { eventId_userId: { eventId, userId: user.id } },
+        })
+      )
+        throw new ConflictException('Already registered')
+      return allocate(tx, event, [user.id])
     })
+  }
+
+  @Delete('api/v2/events/:id/registration')
+  cancel(
+    @Current() { user }: Actor,
+    @Param('id', ParseUUIDPipe) eventId: string,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return command(
+      this.db,
+      eventId,
+      user.id,
+      key,
+      'registration.cancelled',
+      null,
+      async (tx, event) => {
+        const entry = await tx.registration.findUniqueOrThrow({
+          where: { eventId_userId: { eventId, userId: user.id } },
+        })
+        if (entry.teamId || entry.bookingId === null)
+          throw new ConflictException('Use the team controls')
+        if (entry.status !== 'REGISTERED') throw new ConflictException('Already attended')
+        await tx.booking.delete({ where: { id: entry.bookingId } })
+        await notify(tx, eventId, [user.id], 'Registration cancelled.')
+        await promote(tx, event)
+        return { state: 'CANCELLED' }
+      },
+    )
   }
 
   @Get('api/v1/events/my-club-events')
@@ -249,8 +307,9 @@ export class Events {
       body,
     )
     const student = await this.db.user.findUniqueOrThrow({ where: { qrCodeIdentifier } })
-    const where = { eventId, userId: student.id }
+    const where = { eventId, userId: student.id, booking: { confirmed: true } }
     return this.db.$transaction(async (tx) => {
+      await lockEvent(tx, eventId)
       requireAccess(!!(await tx.registration.findFirst({ where })))
       const updated = await tx.registration.updateMany({
         where: { ...where, status: scanType === 'IN' ? { in: ['REGISTERED', 'OUT'] } : 'IN' },
