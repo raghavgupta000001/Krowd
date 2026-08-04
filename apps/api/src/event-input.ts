@@ -24,6 +24,9 @@ const details = z
     endsAt: z.iso.datetime(),
     opensAt: z.iso.datetime().nullish(),
     closesAt: z.iso.datetime().nullish(),
+    capacity: z.number().int().min(1).max(1000000).nullable().optional(),
+    minTeamSize: z.number().int().min(1).max(100).optional(),
+    maxTeamSize: z.number().int().min(1).max(100).optional(),
     published: z.boolean().optional(),
   })
   .refine((v) => Date.parse(v.startsAt) < Date.parse(v.endsAt), { path: ['endsAt'] })
