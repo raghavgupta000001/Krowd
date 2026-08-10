@@ -1,3 +1,4 @@
+import { Teams } from './teams'
 import { Catalog } from './catalog'
 import { Events } from './events'
 import { Invitations } from './invitations'
@@ -40,7 +41,15 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AccountController, Catalog, Events, Invitations, Organizations],
+  controllers: [
+    Teams,
+    HealthController,
+    AccountController,
+    Catalog,
+    Events,
+    Invitations,
+    Organizations,
+  ],
 })
 class AppModule {}
 
