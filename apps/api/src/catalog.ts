@@ -25,7 +25,9 @@ const filters = z.strictObject({
   page: z.coerce.number().int().min(1).max(10000).default(1),
 })
 const host = { select: { id: true, name: true, color: true, slug: true } }
+const confirmed = { where: { booking: { confirmed: true } } }
 const eventInfo = {
+  _count: { select: { registrations: confirmed, bookings: { where: { confirmed: false } } } },
   club: { select: { id: true, name: true, organization: host } },
   poster: { select: { eventId: true } },
 }
@@ -90,6 +92,86 @@ export class Catalog {
     return new StreamableFile(Buffer.from(row.bytes), { type: 'image/webp' })
   }
 
+  @Get('events/:id/registration')
+  @UseGuards(Sessions)
+  registration(@Current() { user }: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
+    const userId = user.id
+    return this.db.$transaction(
+      async (tx) => {
+        const event = await tx.event.findFirstOrThrow({
+          where: { id: eventId, published: true },
+          include: { _count: eventInfo._count },
+        })
+        const entry = await tx.registration.findUnique({
+          where: { eventId_userId: { eventId, userId } },
+          include: {
+            booking: true,
+            team: {
+              include: {
+                members: {
+                  select: { userId: true, status: true, user: { select: { name: true } } },
+                },
+              },
+            },
+          },
+        })
+        const team = entry?.team
+        const booking = entry?.booking
+        const active = !event.cancelledAt && !event.archivedAt && event.endsAt > new Date()
+        return {
+          state: !entry
+            ? 'NONE'
+            : !booking
+              ? 'FORMING'
+              : booking.confirmed
+                ? 'CONFIRMED'
+                : 'WAITLISTED',
+          remaining: event.capacity === null ? null : event.capacity - event._count.registrations,
+          waiting: event._count.bookings,
+          queuePosition:
+            booking && !booking.confirmed
+              ? await tx.booking.count({
+                  where: { eventId, confirmed: false, id: { lte: booking.id } },
+                })
+              : null,
+          passId: active && booking?.confirmed ? entry?.passId : null,
+          attendance: entry?.status,
+          team: team
+            ? {
+                id: team.id,
+                name: team.name,
+                isLeader: team.leaderId === userId,
+                invite: team.leaderId === userId ? team.invite : null,
+                attended: team.members.some((m) => m.status !== 'REGISTERED'),
+                members: team.members.map((m) => ({
+                  id: m.userId,
+                  name: m.user.name,
+                  leader: m.userId === team.leaderId,
+                })),
+              }
+            : null,
+        }
+      },
+      { isolationLevel: 'RepeatableRead' },
+    )
+  }
+
+  @Get('me/notices')
+  @UseGuards(Sessions)
+  notices(@Current() { user }: Actor) {
+    return this.db.registrationNotice.findMany({
+      where: { userId: user.id },
+      orderBy: { id: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        message: true,
+        createdAt: true,
+        event: { select: { id: true, title: true } },
+      },
+    })
+  }
+
   @Get('me/events')
   @UseGuards(Sessions)
   library(@Current() { user }: Actor) {
@@ -103,7 +185,10 @@ export class Catalog {
       include: {
         ...eventInfo,
         saves: { where: mine, select: { savedAt: true } },
-        registrations: { where: mine, select: { status: true } },
+        registrations: {
+          where: mine,
+          select: { status: true, booking: { select: { confirmed: true } } },
+        },
       },
     })
   }
@@ -146,7 +231,7 @@ export class Catalog {
         where: superAdmin
           ? {}
           : { OR: [{ club: manage }, { staff: { some: { ...mine, role: 'ORGANIZER' } } }] },
-        include: { ...eventInfo, _count: { select: { registrations: true, saves: true } } },
+        include: { ...eventInfo, _count: { select: { ...eventInfo._count.select, saves: true } } },
         orderBy,
       }),
     ])
