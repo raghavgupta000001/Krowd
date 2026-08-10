@@ -169,6 +169,10 @@ export class Events {
     return this.db.$transaction(async (tx) => {
       const result = await tx.event.updateMany({ where: transition.where, data: transition.data })
       if (!result.count) throw new ConflictException('Event cannot change to this state')
+      if (action === 'cancel') {
+        await tx.$executeRaw`INSERT INTO "RegistrationNotice" ("eventId","userId",message)
+          SELECT "eventId","userId",'The organizer cancelled this event.' FROM "Registration" WHERE "eventId"=${id}::uuid`
+      }
       await tx.auditLog.create({
         data: audit(actor.user.id, club.organizationId, 'event.' + action, id),
       })
@@ -183,7 +187,10 @@ export class Events {
       orderBy: { startsAt: 'asc' },
       include: {
         club: { select: { name: true } },
-        registrations: { where: { userId: user.id }, select: { status: true } },
+        registrations: {
+          where: { userId: user.id, booking: { confirmed: true } },
+          select: { status: true },
+        },
       },
     })
     return events.map(({ registrations, ...e }) => ({ ...e, joined: registrations.length > 0 }))
@@ -266,7 +273,7 @@ export class Events {
         endTime: clock.format(e.endsAt),
         location: e.location,
         image: '',
-        participationType: 'INDIVIDUAL',
+        participationType: e.minTeamSize > 1 ? 'TEAM' : 'INDIVIDUAL',
       })),
     }
   }
@@ -280,9 +287,34 @@ export class Events {
 
   @Get(['api/v1/events/:id/attendees', 'api/v2/studio/:id/attendees'])
   async attendees(@Current() actor: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
-    await this.staff(actor, eventId)
+    const event = await this.staff(actor, eventId)
+    if (event.minTeamSize > 1) {
+      const teams = await this.db.team.findMany({
+        where: { eventId, members: { some: { booking: { confirmed: true } } } },
+        include: {
+          leader: { select: { name: true } },
+          members: { select: { id: true, status: true, user: { select: { name: true } } } },
+        },
+      })
+      return {
+        data: {
+          type: 'TEAM',
+          data: teams.map((t) => ({
+            _id: t.id,
+            teamName: t.name,
+            leaderName: t.leader.name,
+            teamStatus: t.members.every((m) => m.status === 'IN')
+              ? 'IN'
+              : t.members.every((m) => m.status === 'OUT')
+                ? 'OUT'
+                : 'REGISTERED',
+            members: t.members.map((m) => ({ _id: m.id, name: m.user.name, status: m.status })),
+          })),
+        },
+      }
+    }
     const entries = await this.db.registration.findMany({
-      where: { eventId },
+      where: { eventId, booking: { confirmed: true } },
       include: { user: { select: { name: true } } },
     })
     return {
@@ -306,10 +338,21 @@ export class Events {
       z.strictObject({ qrCodeIdentifier: z.uuid(), scanType: z.enum(['IN', 'OUT']) }),
       body,
     )
-    const student = await this.db.user.findUniqueOrThrow({ where: { qrCodeIdentifier } })
-    const where = { eventId, userId: student.id, booking: { confirmed: true } }
     return this.db.$transaction(async (tx) => {
       await lockEvent(tx, eventId)
+      if (
+        !(await tx.event.findFirst({
+          where: { id: eventId, ...discoverable, endsAt: { gt: new Date() } },
+        }))
+      )
+        throw new ConflictException('Inactive event')
+      const pass = await tx.registration.findFirst({
+        where: { eventId, passId: qrCodeIdentifier },
+        select: { user: { select: { id: true, name: true } } },
+      })
+      const student =
+        pass?.user ?? (await tx.user.findUniqueOrThrow({ where: { qrCodeIdentifier } }))
+      const where = { eventId, userId: student.id, booking: { confirmed: true } }
       requireAccess(!!(await tx.registration.findFirst({ where })))
       const updated = await tx.registration.updateMany({
         where: { ...where, status: scanType === 'IN' ? { in: ['REGISTERED', 'OUT'] } : 'IN' },
