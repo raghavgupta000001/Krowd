@@ -2,11 +2,25 @@ import { useState, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { type Change } from '@/lib/api'
-import { categories, phase, useResource, when, type Listing, type Host } from '@/lib/catalog'
+import {
+  formatGroup,
+  categories,
+  phase,
+  useResource,
+  when,
+  type Listing,
+  type Host,
+} from '@/lib/catalog'
 
-type Managed = Listing & { inside: number; _count: { registrations: number; saves: number } }
+type Managed = Listing & { inside: number; _count: { saves: number } }
 type StudioData = { events: Managed[]; clubs: Host[] }
-type Attendee = { _id: string; user: { name: string }; status: string }
+type Attendee = { _id: string; user: { name: string }; status: string; team?: string }
+type RosterData =
+  | { type: 'INDIVIDUAL'; data: Attendee[] }
+  | {
+      type: 'TEAM'
+      data: { teamName: string; members: { _id: string; name: string; status: string }[] }[]
+    }
 
 function local(iso?: string | null) {
   if (!iso) return ''
@@ -24,12 +38,16 @@ function Editor({
   close: () => void
   change: Change
 }) {
+  const [teams, setTeams] = useState((event?.minTeamSize ?? 1) > 1)
   const [step, setStep] = useState(1)
   const [problem, setProblem] = useState('')
   const [review, setReview] = useState({
     title: '',
     description: '',
     location: '',
+    minTeamSize: 1,
+    maxTeamSize: 1,
+    capacity: null as number | null,
     startsAt: '',
     endsAt: '',
   })
@@ -60,7 +78,16 @@ function Editor({
       return setProblem(
         'Registration must open before it closes and close by the end of the event.',
       )
+    const minTeamSize = teams ? Number(field('minTeamSize')) : 1
+    const maxTeamSize = teams ? Number(field('maxTeamSize')) : 1
+    const capacity = Number(field('capacity')) || null
+    if (minTeamSize > maxTeamSize) return setProblem('Minimum team size exceeds the maximum.')
+    if (capacity && capacity < maxTeamSize)
+      return setProblem('Capacity must fit the largest allowed team.')
     const details = {
+      minTeamSize,
+      maxTeamSize,
+      capacity,
       title: field('title'),
       category: field('category'),
       description: field('description'),
@@ -180,6 +207,57 @@ function Editor({
             </label>
           ))}
         </div>
+        <label>
+          Registration format
+          <select
+            value={teams ? 'team' : 'individual'}
+            onChange={(e) => setTeams(e.target.value === 'team')}
+          >
+            <option value="individual">Individual</option>
+            <option value="team">Team</option>
+          </select>
+        </label>
+        {teams && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              Minimum team size
+              <input
+                type="number"
+                name="minTeamSize"
+                required
+                min={2}
+                max={100}
+                defaultValue={Math.max(2, event?.minTeamSize ?? 2)}
+              />
+            </label>
+            <label>
+              Maximum team size
+              <input
+                type="number"
+                name="maxTeamSize"
+                required
+                min={2}
+                max={100}
+                defaultValue={event && event.maxTeamSize > 1 ? event.maxTeamSize : 4}
+              />
+            </label>
+          </div>
+        )}
+        <label>
+          Participant capacity
+          <input
+            name="capacity"
+            type="number"
+            min={1}
+            max={1000000}
+            placeholder="Unlimited"
+            defaultValue={event?.capacity ?? ''}
+          />
+        </label>
+        <p className="text-sm">
+          Each person uses one seat. When seats run out, entries join a waitlist in submission
+          order. {teams && 'Teams are admitted together. Team sizes lock once a team forms.'}
+        </p>
       </div>
       {picture && step !== 2 && (
         <img
@@ -195,6 +273,10 @@ function Editor({
             {when(review.startsAt)} – {when(review.endsAt)}
           </p>
           <strong>{review.location}</strong>
+          <p>
+            {formatGroup(review)} ·{' '}
+            {review.capacity ? review.capacity + ' seats' : 'Unlimited seats'}
+          </p>
           <p className="whitespace-pre-wrap">{review.description}</p>
         </div>
       )}
@@ -229,15 +311,21 @@ function Editor({
 }
 
 function Roster({ event }: { event: Managed }) {
-  const { data, error } = useResource<{ data: { data: Attendee[] } }>(
-    '/studio/' + event.id + '/attendees',
-  )
+  const { data, error } = useResource<{ data: RosterData }>('/studio/' + event.id + '/attendees')
   const [term, set] = useState('')
-  const rows = data?.data.data.filter((a) => a.user.name.toLowerCase().includes(term.toLowerCase()))
+  const attendees: Attendee[] | undefined =
+    data?.data.type === 'TEAM'
+      ? data.data.data.flatMap((t) =>
+          t.members.map((m) => ({ ...m, user: { name: m.name }, team: t.teamName })),
+        )
+      : data?.data.data
+  const rows = attendees?.filter((a) =>
+    [a.user.name, a.team].join(' ').toLowerCase().includes(term.toLowerCase()),
+  )
   return (
     <section className="stack border-t pt-4">
       <label>
-        Find a participant
+        Find a participant or team
         <input type="search" value={term} onChange={(e) => set(e.target.value)} />
       </label>
       {error ? (
@@ -250,6 +338,7 @@ function Roster({ event }: { event: Managed }) {
         rows.map((r) => (
           <p className="flex justify-between gap-4" key={r._id}>
             {r.user.name}
+            {r.team && ' · ' + r.team}
             <strong>{r.status}</strong>
           </p>
         ))
@@ -356,7 +445,9 @@ export default function Studio({ change }: { change: Change }) {
                 {when(event.startsAt)} · {event.location}
               </p>
               <p className="mt-2 text-sm">
-                {event._count.registrations} registered · {event._count.saves} saved ·{' '}
+                {formatGroup(event)} · {event._count.registrations}
+                {event.capacity && ' / ' + event.capacity} confirmed · {event._count.bookings}{' '}
+                {event.minTeamSize > 1 ? 'teams' : 'people'} waiting · {event._count.saves} saved ·{' '}
                 {event.inside} marked in
               </p>
             </div>

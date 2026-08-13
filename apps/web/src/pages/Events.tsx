@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   categories,
+  formatGroup,
   phase,
   useResource,
   when,
@@ -76,13 +77,16 @@ export function Grid({ items, reader }: { items: Listing[]; reader: Reader }) {
     <div className="event-grid">
       {items.map((event) => {
         const status = phase(event)
-        const joined = reader.library?.find((e) => e.id === event.id)?.registrations.length
+        const joined = reader.library?.find((e) => e.id === event.id)?.registrations[0]
         return (
           <article className="event-card" key={event.id}>
             <Link to={'/events/' + event.id}>
               <div className="picture">
                 <Artwork event={event} />
-                <span>{event.category}</span>
+                <span>
+                  {event.category}
+                  {event.minTeamSize > 1 && ' · ' + formatGroup(event)}
+                </span>
               </div>
               <div className="event-info">
                 <p className="schedule">{when(event.startsAt)}</p>
@@ -91,7 +95,25 @@ export function Grid({ items, reader }: { items: Listing[]; reader: Reader }) {
                   <MapPin size={15} />
                   {event.location} · {event.club.organization.name}
                 </p>
-                {status !== 'Open' && <b>{status}</b>} {!!joined && <b>Registered</b>}
+                {status !== 'Open' && <b>{status}</b>}{' '}
+                {joined && !event.cancelledAt ? (
+                  <b>
+                    {!joined.booking
+                      ? 'Forming team'
+                      : joined.booking.confirmed
+                        ? 'Confirmed'
+                        : 'Waitlisted'}
+                  </b>
+                ) : (
+                  status === 'Open' &&
+                  event.capacity && (
+                    <b>
+                      {event._count.bookings || event._count.registrations >= event.capacity
+                        ? 'Waitlist'
+                        : event.capacity - event._count.registrations + ' seats left'}
+                    </b>
+                  )
+                )}
               </div>
             </Link>
             {((!event.cancelledAt && !event.archivedAt) ||

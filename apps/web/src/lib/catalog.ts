@@ -14,6 +14,10 @@ export type Listing = {
   endsAt: string
   opensAt: string | null
   closesAt: string | null
+  capacity: number | null
+  minTeamSize: number
+  maxTeamSize: number
+  _count: { registrations: number; bookings: number }
   published: boolean
   cancelledAt: string | null
   archivedAt: string | null
@@ -23,7 +27,7 @@ export type Listing = {
 }
 export type Personal = Listing & {
   saves: { savedAt: string }[]
-  registrations: { status: string }[]
+  registrations: { status: string; booking: { confirmed: boolean } | null }[]
 }
 export type Reader = { library?: Personal[]; change: Change }
 export type Results = { items: Listing[]; pages: number; total: number }
@@ -63,3 +67,10 @@ export const time = (iso: string) =>
 export const date = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 export const when = (iso: string) => date(iso) + ' · ' + time(iso)
+
+export function formatGroup({
+  minTeamSize: min,
+  maxTeamSize: max,
+}: Pick<Listing, 'minTeamSize' | 'maxTeamSize'>) {
+  return min === 1 ? 'Individual' : 'Teams of ' + (min === max ? min : min + '–' + max)
+}
