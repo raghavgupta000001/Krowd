@@ -83,7 +83,7 @@ function Portal() {
         navigate('/')
         return true
       }
-      if (data && (path.endsWith('/bookmark') || path.endsWith('/join'))) {
+      if (data && /\/(bookmark|join|team|registration)$/.test(path)) {
         const library = await api<Personal[]>('/me/events')
         setData({ ...data, library })
         return true
