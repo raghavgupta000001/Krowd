@@ -1,8 +1,10 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from 'lucide-react'
+import Enrollment from './Enrollment'
 import { Artwork, Grid, Save } from './Events'
 import {
+  formatGroup,
   date,
   time,
   phase,
@@ -40,7 +42,6 @@ export function Detail({ reader }: { reader: Reader }) {
   if (!event) return <Loading error={error} />
   const mine = reader.library?.find((e) => e.id === event.id)
   const status = phase(event)
-  const registered = !!mine?.registrations.length
   const deadline = event.closesAt ?? event.endsAt
   const open =
     ['Live', 'Open'].includes(status) &&
@@ -91,33 +92,39 @@ export function Detail({ reader }: { reader: Reader }) {
             <MapPin size={19} />
             {event.location}
           </p>
-          {open && !registered && <p>Registration closes {when(deadline)}</p>}
+          {open && <p>Registration closes {when(deadline)}</p>}
           {status === 'Scheduled' && event.opensAt && (
             <p>Registration opens {when(event.opensAt)}</p>
           )}
-          <div className="flex gap-3 items-center">
-            {registered ? (
-              <Link className="secondary" to="/my-events">
-                View registration
-              </Link>
-            ) : !open ? (
-              <strong>{status === 'Live' ? 'Registration closed' : status}</strong>
-            ) : reader.library ? (
-              <button
-                className="primary"
-                onClick={() => reader.change('/events/' + event.id + '/join')}
-              >
-                Join event
-              </button>
-            ) : (
-              <Link className="primary" to="/login" state={{ back: '/events/' + event.id }}>
-                Sign in to join
-              </Link>
-            )}
+          <div className="flex items-center justify-between gap-2">
+            <strong>
+              {formatGroup(event)} ·{' '}
+              {event.capacity ? event.capacity + ' seats' : 'Unlimited seats'}
+            </strong>
             {((!event.cancelledAt && !event.archivedAt) || !!mine?.saves.length) && (
               <Save reader={reader} event={event} />
             )}
           </div>
+          {!open && <strong>{status === 'Live' ? 'Registration closed' : status}</strong>}
+          {reader.library ? (
+            <Enrollment key={event.id} event={event} open={open} change={reader.change} />
+          ) : (
+            open && (
+              <>
+                {event.capacity &&
+                (event._count.bookings || event._count.registrations >= event.capacity) ? (
+                  <p>Waitlist open</p>
+                ) : null}
+                <Link
+                  className="primary text-center"
+                  to="/login"
+                  state={{ back: '/events/' + event.id + window.location.hash }}
+                >
+                  Sign in to join
+                </Link>
+              </>
+            )
+          )}
         </aside>
       </div>
     </article>

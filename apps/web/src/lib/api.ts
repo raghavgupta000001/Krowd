@@ -32,16 +32,20 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+  const retryable = method !== 'GET' && /^\/events\/[^/]+\/(join|registration|team)$/.test(path)
   const headers = {
+    ...(retryable ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
     'X-Eigen': 'web',
     ...(data instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
   }
-  const send = () =>
+  const sendOnce = () =>
     fetch('/api/v2' + path, {
       method,
       headers,
       body: data instanceof FormData ? data : JSON.stringify(data),
     })
+  // Reuse the original command key even if the first response was lost.
+  const send = () => (retryable ? sendOnce().catch(sendOnce) : sendOnce())
   let response = await send()
   if (response.status === 401 && path !== '/auth/google') {
     refreshing ??= fetch('/api/v2/auth/refresh', { method: 'POST', headers }).finally(() => {
