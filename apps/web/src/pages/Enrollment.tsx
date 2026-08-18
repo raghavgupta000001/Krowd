@@ -1,3 +1,5 @@
+import { QRCodeSVG } from 'qrcode.react'
+import { when, phase } from '@/lib/catalog'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useResource, type Listing } from '@/lib/catalog'
@@ -138,6 +140,7 @@ export default function Enrollment({
     refresh((n) => n + 1)
   }
   const act: TeamAction = (action, details) => run('team', { action, teamId: team?.id, ...details })
+  const active = !['Archived', 'Cancelled', 'Completed'].includes(phase(event))
   return (
     <section className="stack border-t pt-4">
       <div className="flex justify-between flex-wrap gap-2">
@@ -189,7 +192,7 @@ export default function Enrollment({
             <button className="primary">Create team</button>
           </form>
         ))}
-      {state !== 'NONE' && (
+      {active && state !== 'NONE' && (
         <div className="rounded-xl bg-slate-100 text-slate-900 p-4" role="status">
           {forming ? (
             <p>
@@ -204,6 +207,36 @@ export default function Enrollment({
             <strong>Registration confirmed</strong>
           )}
         </div>
+      )}
+      {active && data.passId && (
+        <details className="rounded-xl border p-3 text-center">
+          <summary className="cursor-pointer font-bold">My QR pass</summary>
+          <div className="ticket">
+            <h3 className="font-bold mt-3">{event.title}</h3>
+            <p>
+              {when(event.startsAt)} · {event.location}
+            </p>
+            <QRCodeSVG
+              title="Personal check-in pass"
+              className="mx-auto max-w-full h-auto my-2"
+              value={data.passId}
+              size={220}
+              marginSize={4}
+              level="M"
+            />
+            <strong>
+              {data.attendance === 'IN'
+                ? 'Checked in'
+                : data.attendance === 'OUT'
+                  ? 'Checked out'
+                  : 'Ready for check-in'}
+            </strong>
+            <p className="text-xs mt-1">Show this pass at the entrance. Keep it private.</p>
+            <button className="underline mt-2 print:hidden" onClick={() => window.print()}>
+              Print pass
+            </button>
+          </div>
+        </details>
       )}
       {team && <Members team={team} edit={open && forming} change={act} />}
       {open && forming && team?.isLeader && (

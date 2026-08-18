@@ -10,6 +10,7 @@ import {
   phase,
   when,
   useResource,
+  type Personal,
   type Directory,
   type Listing,
   type Results,
@@ -211,10 +212,47 @@ export function Campuses({ reader }: { reader: Reader }) {
   )
 }
 
+type Notice = {
+  id: number
+  event: { id: string; title: string }
+  message: string
+  createdAt: string
+}
+function History() {
+  const { data, error } = useResource<Notice[]>('/me/notices')
+  if (!data) return <Loading error={error} />
+  if (!data.length) return null
+  return (
+    <section className="panel">
+      <h2 className="font-bold text-xl">Recent activity</h2>
+      <ol className="divide-y mt-2">
+        {data.map((n) => (
+          <li key={n.id} className="py-3">
+            <div className="flex flex-wrap justify-between gap-2">
+              <Link className="font-bold underline" to={'/events/' + n.event.id}>
+                {n.event.title}
+              </Link>
+              <time className="text-sm" dateTime={n.createdAt}>
+                {when(n.createdAt)}
+              </time>
+            </div>
+            <p className="mt-1 text-sm">{n.message}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export function Library({ reader, saved = false }: { reader: Reader; saved?: boolean }) {
   const [past, setPast] = useState(false)
+  // Another participant can change a team or free up seats while this tab is open.
+  const { data: library, error } = useResource<Personal[]>(
+    '/me/events?saves=' + (reader.library?.filter((e) => e.saves.length).length ?? 0),
+  )
+  if (!library) return <Loading error={error} />
   const items =
-    reader.library?.filter((e) =>
+    library.filter((e) =>
       saved
         ? e.saves.length
         : e.registrations.length &&
@@ -234,7 +272,7 @@ export function Library({ reader, saved = false }: { reader: Reader; saved?: boo
         </div>
       )}
       {items.length ? (
-        <Grid items={items} reader={reader} />
+        <Grid items={items} reader={{ ...reader, library }} />
       ) : (
         <section className="panel">
           Nothing here yet.{' '}
@@ -243,6 +281,7 @@ export function Library({ reader, saved = false }: { reader: Reader; saved?: boo
           </Link>
         </section>
       )}
+      {!saved && <History />}
     </section>
   )
 }
