@@ -17,6 +17,9 @@ const host = '127.0.0.1:5190'
 const identities = new Map([
   ['owner', 'Platform owner'],
   ['student', 'Student'],
+  ['teammate', 'Teammate'],
+  ['guest', 'Guest student'],
+  ['partner', 'Guest teammate'],
   ['organizer', 'Club admin'],
 ])
 const verifier = {
