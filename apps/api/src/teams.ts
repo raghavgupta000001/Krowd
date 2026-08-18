@@ -57,10 +57,12 @@ export class Teams {
           })
           return { teamId: team.id }
         }
-        const team = await tx.team.findFirstOrThrow({
+        const team = await tx.team.findFirst({
           where: { eventId, invite: input.invite },
           include: { _count: { select: { members: true } } },
         })
+        if (!team)
+          throw new ConflictException('This invitation has expired. Ask the leader for a new link.')
         if (team._count.members >= event.maxTeamSize)
           throw new ConflictException('This team is full')
         await tx.registration.create({ data: { ...membership, teamId: team.id } })

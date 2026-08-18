@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { when, phase } from '@/lib/catalog'
+import { when, phase, seats } from '@/lib/catalog'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useResource, type Listing } from '@/lib/catalog'
@@ -105,10 +105,12 @@ function Members({ team, edit, change }: { team: Team; edit: boolean; change: Te
 }
 
 export default function Enrollment({
+  reload,
   event,
   open,
   change,
 }: {
+  reload: () => void
   event: Listing
   open: boolean
   change: Change
@@ -123,7 +125,13 @@ export default function Enrollment({
     return error ? (
       <p role="alert">
         {error}{' '}
-        <button className="underline" onClick={() => refresh(revision + 1)}>
+        <button
+          className="underline"
+          onClick={() => {
+            reload()
+            refresh(revision + 1)
+          }}
+        >
           Retry
         </button>
       </p>
@@ -137,6 +145,7 @@ export default function Enrollment({
   const run = async (route: string, body?: unknown, method = 'POST') => {
     const ok = await change(path + '/' + route, body, method)
     if (ok && invite) navigate(pathname, { replace: true })
+    reload()
     refresh((n) => n + 1)
   }
   const act: TeamAction = (action, details) => run('team', { action, teamId: team?.id, ...details })
@@ -144,14 +153,28 @@ export default function Enrollment({
   return (
     <section className="stack border-t pt-4">
       <div className="flex justify-between flex-wrap gap-2">
-        <strong>{remaining === null ? 'Unlimited capacity' : remaining + ' seats left'}</strong>
-        <button className="underline" onClick={() => refresh(revision + 1)}>
+        <strong>{remaining === null ? 'Unlimited capacity' : seats(remaining) + ' left'}</strong>
+        <button
+          className="underline"
+          onClick={() => {
+            reload()
+            refresh(revision + 1)
+          }}
+        >
           Refresh status
         </button>
       </div>
       {open && waiting > 0 && (
         <p>
-          {waiting} {event.minTeamSize > 1 ? 'teams' : 'people'} waiting · First come, first served
+          {waiting}{' '}
+          {event.minTeamSize > 1
+            ? waiting === 1
+              ? 'team'
+              : 'teams'
+            : waiting === 1
+              ? 'person'
+              : 'people'}{' '}
+          waiting · First come, first served
         </p>
       )}
       {open &&

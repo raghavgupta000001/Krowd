@@ -15,5 +15,8 @@ check /api/v2/auth/config '"clientId"'
 check /api/v2/catalog '"items"'
 check /campuses '<div id="root">'
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me")" = 401 ]
+check /api/docs-json '"/api/v2/events/{id}/registration"'
+check /api/docs-json '"/api/v2/events/{id}/team"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me/notices")" = 401 ]
 check /api/docs-json '"/api/v2/ready"'
 echo "Eigen web, proxy, API and migrated database are ready."

@@ -263,6 +263,8 @@ test(
       await visitor.post(url + '/join').expect(404)
     })
 
+    await require('./registration.cjs')(t, { staff, visitor, login, ca, details, user, db })
+
     const pending = await invite(admin, 'guest', 'PARTICIPANT')
     await owner
       .post(org + '/' + a + '/revoke')

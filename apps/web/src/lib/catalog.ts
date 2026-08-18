@@ -33,7 +33,7 @@ export type Reader = { library?: Personal[]; change: Change }
 export type Results = { items: Listing[]; pages: number; total: number }
 export const categories = ['Tech', 'Music', 'Sports', 'Dance', 'Art', 'Quiz', 'Gaming', 'Other']
 
-export function useResource<T>(path: string): { data?: T; error?: string } {
+export function useResource<T>(path: string, revision?: unknown): { data?: T; error?: string } {
   const [result, setResult] = useState<{ path: string; data?: T; error?: string }>()
   useEffect(() => {
     let active = true
@@ -47,7 +47,7 @@ export function useResource<T>(path: string): { data?: T; error?: string } {
     return () => {
       active = false
     }
-  }, [path])
+  }, [path, revision])
   return result?.path === path ? result : {}
 }
 
@@ -74,3 +74,8 @@ export function formatGroup({
 }: Pick<Listing, 'minTeamSize' | 'maxTeamSize'>) {
   return min === 1 ? 'Individual' : 'Teams of ' + (min === max ? min : min + '–' + max)
 }
+
+export const seats = (count: number) => (count === 1 ? '1 seat' : count + ' seats')
+export const hasWaitlist = (event: Listing) =>
+  event._count.bookings > 0 ||
+  (event.capacity !== null && event.capacity - event._count.registrations < event.minTeamSize)

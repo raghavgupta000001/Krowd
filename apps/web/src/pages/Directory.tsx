@@ -5,6 +5,8 @@ import Enrollment from './Enrollment'
 import { Artwork, Grid, Save } from './Events'
 import {
   formatGroup,
+  seats,
+  hasWaitlist,
   date,
   time,
   phase,
@@ -39,7 +41,8 @@ export function Detail({ reader }: { reader: Reader }) {
     const timer = setInterval(() => setNow(Date.now()), 10000)
     return () => clearInterval(timer)
   }, [])
-  const { data: event, error } = useResource<Listing>('/events/' + id)
+  const [revision, reload] = useState(0)
+  const { data: event, error } = useResource<Listing>('/events/' + id, revision)
   if (!event) return <Loading error={error} />
   const mine = reader.library?.find((e) => e.id === event.id)
   const status = phase(event)
@@ -99,8 +102,7 @@ export function Detail({ reader }: { reader: Reader }) {
           )}
           <div className="flex items-center justify-between gap-2">
             <strong>
-              {formatGroup(event)} ·{' '}
-              {event.capacity ? event.capacity + ' seats' : 'Unlimited seats'}
+              {formatGroup(event)} · {event.capacity ? seats(event.capacity) : 'Unlimited seats'}
             </strong>
             {((!event.cancelledAt && !event.archivedAt) || !!mine?.saves.length) && (
               <Save reader={reader} event={event} />
@@ -108,14 +110,17 @@ export function Detail({ reader }: { reader: Reader }) {
           </div>
           {!open && <strong>{status === 'Live' ? 'Registration closed' : status}</strong>}
           {reader.library ? (
-            <Enrollment key={event.id} event={event} open={open} change={reader.change} />
+            <Enrollment
+              reload={() => reload((n) => n + 1)}
+              key={event.id}
+              event={event}
+              open={open}
+              change={reader.change}
+            />
           ) : (
             open && (
               <>
-                {event.capacity &&
-                (event._count.bookings || event._count.registrations >= event.capacity) ? (
-                  <p>Waitlist open</p>
-                ) : null}
+                {hasWaitlist(event) ? <p>Waitlist open</p> : null}
                 <Link
                   className="primary text-center"
                   to="/login"
@@ -247,17 +252,14 @@ function History() {
 export function Library({ reader, saved = false }: { reader: Reader; saved?: boolean }) {
   const [past, setPast] = useState(false)
   // Another participant can change a team or free up seats while this tab is open.
-  const { data: library, error } = useResource<Personal[]>(
-    '/me/events?saves=' + (reader.library?.filter((e) => e.saves.length).length ?? 0),
-  )
+  const { data: library, error } = useResource<Personal[]>('/me/events', reader.library)
   if (!library) return <Loading error={error} />
-  const items =
-    library.filter((e) =>
-      saved
-        ? e.saves.length
-        : e.registrations.length &&
-          ['Completed', 'Cancelled', 'Archived'].includes(phase(e)) === past,
-    ) ?? []
+  const items = library.filter((e) =>
+    saved
+      ? e.saves.length
+      : e.registrations.length &&
+        ['Completed', 'Cancelled', 'Archived'].includes(phase(e)) === past,
+  )
   return (
     <section className="stack py-8">
       <h1 className="page-title">{saved ? 'Saved events' : 'My events'}</h1>
