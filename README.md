@@ -1,6 +1,6 @@
 # Eigen
 
-A multi-college event platform in development. Phase 2 opens event discovery to visitors. Signed-in students can save and join events across colleges. Organizers can publish events, manage roles and check participation. The stack uses React, NestJS and PostgreSQL.
+A multi-college event platform in development. Phase 3 adds individual and team registration, waitlists and personal QR passes. Visitors can explore events across colleges. Any signed-in student can register for a public event. Organizers can publish events, manage roles and check participation. The stack uses React, NestJS and PostgreSQL.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ The stack runs migrations on startup and uses local-only credentials. Browsing t
 
 Use `docker compose logs api` to diagnose startup and `docker compose down` to stop the stack. PostgreSQL data stays in a named volume. Host ports are 5180 (web), 3100 (API) and 55432 (database).
 
-## Try Phase 2 without Google
+## Try Phase 3 without Google
 
 Run the interactive test harness with Node 24 from the repository root. It uses a separate temporary schema in the local Compose database and the compiled web and API packages.
 
@@ -33,6 +33,11 @@ node tests/local-demo.cjs
 
 Open [the test account chooser](http://127.0.0.1:5190/demo). Use the numeric loopback address for this harness and localhost for the regular app to keep browser cookies separate. Try the platform owner, club admin and student. The banner switches accounts. To test invitations, send one to student@example.test, then switch to Student and open Invitations.
 
+Try these two flows in separate browser profiles or a regular and private window. Tabs in the same profile share an account.
+
+1. Open **Portfolio Review** as Student and select **Join event**. Open the same event as Teammate and select **Join waitlist**. Cancel the Student registration, then select **Refresh status** as Teammate to see the QR pass.
+2. Open **Relay Hackathon** as Student, create a team and copy the invitation link. Sign in as Teammate in the second window, paste the link and select **Join team**. As Student, refresh the status and submit the team. Repeat with Guest student and Guest teammate for the waitlist. The club admin can inspect the confirmed roster in Studio.
+
 The harness substitutes fixed identities for Google verification only in its own process. It has no production route, runs on loopback, and is excluded from Docker images. Use fictional data only. Ctrl+C removes its temporary schema. A forced termination may leave the isolated schema behind.
 
 ## Open a workspace
@@ -45,7 +50,7 @@ For two sample campuses with upcoming events, run this once after startup. Exist
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U eigen -d eigen < tests/demo.sql
 ```
 
-Sign in with a verified Google account. Switch colleges to join an individual public event. College affiliation on your profile is for display only. The /preview page remains a separate local sample.
+Sign in with a verified Google account. Choose a public event from any college. College affiliation on your profile is for display only. The /preview page remains a separate local sample.
 
 ### Designate the platform owner
 
@@ -76,6 +81,26 @@ Web access tokens last 15 minutes. Refresh credentials rotate and expire after s
 - The editor accepts JPEG, PNG or WebP up to 5 MiB and 20 megapixels. The API stores a resized WebP separately in PostgreSQL. Generated category artwork is the fallback. For larger catalogs, move image bytes to object storage before scaling.
 - A draft stays private until published. The registration window defaults to publication through event end. Cancellation removes an event from discovery and blocks new registrations. Direct links for previously published events preserve status and history. Drafts, cancelled events and completed events can be archived.
 - The studio shows registration totals, current check-ins, bookmarks and a searchable roster. Counts refresh when the page loads or after an edit. Streaming updates come later.
+
+## Registration rules
+
+Studio accepts a limit in people or an empty field for unlimited capacity. Existing events default to individual entry and unlimited capacity. Teams have 2–100 members. An event must fit its largest allowed team. The team size range locks once a participant enrolls.
+
+- A forming team holds no seats. The leader can replace an invitation, remove a member or transfer leadership. Members can leave before submission. These changes invalidate the old link.
+- A student can have one entry per event. Submission locks the roster and requests one seat per member as a single booking. Waitlist position counts bookings. If the first team needs more seats than are available, later teams wait too.
+- Registration changes are accepted during the event’s registration window. Before attendance, individuals can cancel and leaders can disband a team. Cancellation and capacity increases during the window promote eligible bookings in order. A single PostgreSQL transaction locks the event and records notices alongside seat changes.
+- Open **My events** for recent activity and follow an event link to view or print a personal pass. Each confirmed member gets a separate code. Closing registration keeps passes valid through event end. Cancelling a registration or the event invalidates the pass. Only confirmed entries appear on the attendance roster.
+- Status updates on page load, after an action or with **Refresh status**. The activity list shows the latest 50 notices. These are in-app updates.
+
+The API paths below are relative to `/api/v2` and require a signed-in account. Send an optional UUID in the `Idempotency-Key` header on registration mutations. Reuse it for retries of the same action. A changed request with the same key returns 409. A replay returns the original result, so read current status separately.
+
+| Request | Purpose |
+| --- | --- |
+| `POST /events/{id}/join` | Request an individual seat |
+| `GET /events/{id}/registration` | Read your state, available seats, queue position, team and pass |
+| `DELETE /events/{id}/registration` | Cancel your individual booking |
+| `POST /events/{id}/team` | Send an action. Use `create` with `name`, `join` with `invite`, or `submit`, `rotate`, `leave`, `cancel`, `transfer` or `remove` with `teamId`. Transfer and removal also require `memberId`. |
+| `GET /me/notices` | Read recent registration activity |
 
 ## Work on the code
 
@@ -114,4 +139,4 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 
 ## First release
 
-Next, build team registration and waitlists. Add capacity tests and then demonstrate flash registration with Redis, Kafka and live counts. Keep AI, ML and Kubernetes outside the first release.
+Next, demonstrate flash registration with Redis, Kafka and live counts. Benchmark concurrent traffic before setting traffic targets. Keep AI, ML and Kubernetes outside the first release.
