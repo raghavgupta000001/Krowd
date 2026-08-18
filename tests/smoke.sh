@@ -11,5 +11,9 @@ check / '<div id="root">'
 check /preview '<div id="root">'
 check /api/v2/health '"status":"ok"'
 check /api/v2/ready '"status":"ready"'
+check /api/v2/auth/config '"clientId"'
+check /api/v2/catalog '"items"'
+check /campuses '<div id="root">'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me")" = 401 ]
 check /api/docs-json '"/api/v2/ready"'
 echo "Eigen web, proxy, API and migrated database are ready."

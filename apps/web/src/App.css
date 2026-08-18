@@ -39,3 +39,115 @@ body {
 .preview summary {
   cursor: pointer;
 }
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #172b2b;
+  background: #f6f7f4;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+.signin {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  min-height: 100svh;
+  background: white;
+}
+.art {
+  display: grid;
+  place-items: center;
+  background: #142a2c;
+  padding: 6%;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .signin {
+    grid-template-columns: 1fr;
+  }
+  .art {
+    max-height: 36vh;
+  }
+}
+.wordmark {
+  font-size: 1.8rem;
+  letter-spacing: -0.07em;
+  font-weight: 850;
+}
+.wordmark span {
+  color: #61a415;
+}
+.eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #50645c;
+}
+.shell {
+  width: min(1060px, 92%);
+  margin: auto;
+}
+.portal nav a.active {
+  box-shadow: 0 3px #8bc630;
+}
+.portal h1,
+.preview h1 {
+  font-weight: 650;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  letter-spacing: -0.04em;
+  margin: 0.4rem 0 1rem;
+}
+.portal h2 {
+  font-size: 1.3rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  margin: 0.4rem 0;
+}
+.panel {
+  background: white;
+  border: 1px solid #dce2dc;
+  border-radius: 18px;
+  padding: clamp(1rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.panel[style] {
+  border-left-width: 7px;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+.portal label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.portal input,
+.portal select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  border: 1px solid #c9d2ce;
+  background: #fff;
+  font-weight: 400;
+  margin-top: 0.25rem;
+}
+.portal input[type='color'] {
+  height: 3rem;
+  padding: 0.25rem;
+}
+[role='alert'] {
+  margin: 1rem 0;
+  color: #9a3412;
+  background: #fff4ef;
+  border-radius: 8px;
+  padding: 0.85rem;
+}

@@ -1,3 +1,5 @@
+import { Teams } from './teams'
+import { Catalog } from './catalog'
 import { Events } from './events'
 import { Invitations } from './invitations'
 import { Organizations } from './organizations'
@@ -38,7 +40,17 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [HealthController, AccountController, Events, Invitations, Organizations] })
+@Module({
+  controllers: [
+    Teams,
+    HealthController,
+    AccountController,
+    Catalog,
+    Events,
+    Invitations,
+    Organizations,
+  ],
+})
 class AppModule {}
 
 export async function createApp(

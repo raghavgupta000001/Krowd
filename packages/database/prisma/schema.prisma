@@ -31,6 +31,10 @@ model User {
   memberships      OrganizationMembership[]
   clubs            ClubMembership[]
   duties           Assignment[]
+  ledTeams         Team[]
+  notices          RegistrationNotice[]
+  commands         RegistrationCommand[]
+  saved            SavedEvent[]
   registrations    Registration[]
   audit            AuditLog[]
   sent             Invitation[]
@@ -88,17 +92,32 @@ model ClubMembership {
 }
 
 model Event {
-  id            String         @id @default(uuid()) @db.Uuid
-  clubId        String         @db.Uuid
-  club          Club           @relation(fields: [clubId], references: [id])
+  id            String               @id @default(uuid()) @db.Uuid
+  clubId        String               @db.Uuid
+  club          Club                 @relation(fields: [clubId], references: [id])
   title         String
-  startsAt      DateTime       @db.Timestamptz(3)
-  endsAt        DateTime       @db.Timestamptz(3)
+  startsAt      DateTime             @db.Timestamptz(3)
+  endsAt        DateTime             @db.Timestamptz(3)
   location      String
-  published     Boolean        @default(false)
+  published     Boolean              @default(false)
+  capacity      Int?
+  minTeamSize   Int                  @default(1)
+  maxTeamSize   Int                  @default(1)
+  teams         Team[]
+  bookings      Booking[]
+  notices       RegistrationNotice[]
+  category      String               @default("Other")
+  description   String               @default("")
+  opensAt       DateTime?            @db.Timestamptz(3)
+  closesAt      DateTime?            @db.Timestamptz(3)
+  cancelledAt   DateTime?            @db.Timestamptz(3)
+  archivedAt    DateTime?            @db.Timestamptz(3)
+  poster        Poster?
+  saves         SavedEvent[]
   staff         Assignment[]
   registrations Registration[]
 
+  @@index([published, startsAt, id])
   @@index([clubId])
 }
 
@@ -120,14 +139,21 @@ enum AttendanceStatus {
 }
 
 model Registration {
-  id      String           @id @default(uuid()) @db.Uuid
-  eventId String           @db.Uuid
-  userId  String           @db.Uuid
-  status  AttendanceStatus @default(REGISTERED)
-  event   Event            @relation(fields: [eventId], references: [id])
-  user    User             @relation(fields: [userId], references: [id])
+  id        String           @id @default(uuid()) @db.Uuid
+  eventId   String           @db.Uuid
+  userId    String           @db.Uuid
+  status    AttendanceStatus @default(REGISTERED)
+  passId    String           @unique @default(uuid()) @db.Uuid
+  teamId    String?          @db.Uuid
+  team      Team?            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  bookingId Int?
+  booking   Booking?         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  event     Event            @relation(fields: [eventId], references: [id])
+  user      User             @relation(fields: [userId], references: [id])
 
   @@unique([eventId, userId])
+  @@index([bookingId])
+  @@index([teamId])
   @@index([userId])
 }
 
@@ -157,4 +183,68 @@ model AuditLog {
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
+}
+
+model Poster {
+  eventId String @id @db.Uuid
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bytes   Bytes
+}
+
+model SavedEvent {
+  userId  String   @db.Uuid
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId String   @db.Uuid
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  savedAt DateTime @default(now())
+
+  @@id([userId, eventId])
+}
+
+model Team {
+  id         String         @id @default(uuid()) @db.Uuid
+  name       String
+  normalized String
+  leaderId   String         @db.Uuid
+  leader     User           @relation(fields: [leaderId], references: [id])
+  eventId    String         @db.Uuid
+  event      Event          @relation(fields: [eventId], references: [id])
+  invite     String?        @unique @default(uuid()) @db.Uuid
+  members    Registration[]
+
+  @@unique([eventId, normalized])
+}
+
+// One queue entry per submitted individual or team. Forming teams hold no seats.
+model Booking {
+  id        Int            @id @default(autoincrement())
+  eventId   String         @db.Uuid
+  event     Event          @relation(fields: [eventId], references: [id])
+  confirmed Boolean
+  entries   Registration[]
+
+  @@index([eventId, confirmed, id])
+}
+
+model RegistrationNotice {
+  id        Int      @id @default(autoincrement())
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  eventId   String   @db.Uuid
+  event     Event    @relation(fields: [eventId], references: [id])
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, id])
+}
+
+model RegistrationCommand {
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id])
+  key         String   @db.Uuid
+  fingerprint String
+  result      Json
+  createdAt   DateTime @default(now())
+
+  @@id([userId, key])
 }
