@@ -96,6 +96,26 @@ module.exports = async function registrations(t, { staff, visitor, login, ca, de
     await edit(id, { capacity: null }).expect(200)
     assert.equal((await attendees(id)).data.length, 4)
   })
+  await t.test('outbox survives a broker failure and a change during publication', async () => {
+    const { flushChanges } = require('../dist/outbox')
+    const id = await create({ capacity: 1 })
+    const row = () => db.liveChange.findUniqueOrThrow({ where: { eventId: id } })
+    await assert.rejects(
+      flushChanges(db, async () => {
+        throw Error('offline')
+      }),
+      /offline/,
+    )
+    assert.equal((await row()).pending, true)
+    await flushChanges(db, async () => {
+      await visitor.post(root(id) + '/join').expect(201)
+      await visitor.post(root(id) + '/join').expect(409)
+    })
+    assert.equal((await row()).revision, 2)
+    assert.equal((await row()).pending, true)
+    await flushChanges(db, async (batch) => assert.deepEqual(batch, [{ eventId: id, revision: 2 }]))
+    assert.equal((await row()).pending, false)
+  })
   const rules = { minTeamSize: 2, maxTeamSize: 3, capacity: 4 }
   const act = (c, id, action, params = {}) => c.post(root(id) + '/team').send({ action, ...params })
   const start = async (c, id, name) =>

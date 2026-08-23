@@ -1,3 +1,4 @@
+import { markChanged } from './outbox'
 import { BadRequestException, ConflictException } from '@nestjs/common'
 import { PrismaClient, type Prisma } from '@eigen/database'
 import { createHash } from 'node:crypto'
@@ -125,6 +126,7 @@ export async function command(
       })
       const result = await run(tx, event)
       if (key) await tx.registrationCommand.create({ data: { userId, key, fingerprint, result } })
+      await markChanged(tx, eventId)
       await tx.auditLog.create({ data: audit(userId, event.club.organizationId, action, eventId) })
       return result
     },

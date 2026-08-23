@@ -105,6 +105,7 @@ model Event {
   maxTeamSize   Int                  @default(1)
   teams         Team[]
   bookings      Booking[]
+  liveChange    LiveChange?
   notices       RegistrationNotice[]
   category      String               @default("Other")
   description   String               @default("")
@@ -247,4 +248,15 @@ model RegistrationCommand {
   createdAt   DateTime @default(now())
 
   @@id([userId, key])
+}
+
+// Acknowledging an earlier revision must never hide a newer write.
+model LiveChange {
+  eventId   String   @id @db.Uuid
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  revision  Int      @default(1)
+  pending   Boolean  @default(true)
+  changedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([pending, changedAt])
 }
