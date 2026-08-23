@@ -1,3 +1,4 @@
+import { markChanged } from './outbox'
 import {
   allocate,
   confirmedCount,
@@ -74,6 +75,7 @@ export class Events {
       const event = await tx.event.create({
         data: { published: true, ...data, clubId, poster: poster ? { create: poster } : undefined },
       })
+      await markChanged(tx, event.id)
       await tx.auditLog.create({
         data: audit(
           actor.user.id,
@@ -123,6 +125,7 @@ export class Events {
         (await tx.event.findFirst({ where: { id, ...accepting(new Date()) } }))
       )
         await promote(tx, event)
+      await markChanged(tx, id)
       await tx.auditLog.create({
         data: audit(
           actor.user.id,
@@ -173,6 +176,7 @@ export class Events {
         await tx.$executeRaw`INSERT INTO "RegistrationNotice" ("eventId","userId",message)
           SELECT "eventId","userId",'The organizer cancelled this event.' FROM "Registration" WHERE "eventId"=${id}::uuid`
       }
+      await markChanged(tx, id)
       await tx.auditLog.create({
         data: audit(actor.user.id, club.organizationId, 'event.' + action, id),
       })
@@ -359,6 +363,7 @@ export class Events {
         data: { status: scanType },
       })
       if (!updated.count) throw new BadRequestException('Invalid or duplicate scan')
+      await markChanged(tx, eventId)
       await tx.auditLog.create({
         data: audit(
           actor.user.id,
