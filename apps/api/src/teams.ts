@@ -1,3 +1,4 @@
+import { Admission } from './admission'
 import {
   Body,
   ConflictException,
@@ -7,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
 import { randomUUID } from 'node:crypto'
@@ -29,6 +31,7 @@ export class Teams {
   constructor(private db: PrismaClient) {}
 
   @Post()
+  @UseInterceptors(Admission)
   change(
     @Current() { user }: Actor,
     @Param('id', ParseUUIDPipe) eventId: string,

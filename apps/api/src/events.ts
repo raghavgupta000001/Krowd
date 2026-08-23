@@ -1,3 +1,4 @@
+import { Admission } from './admission'
 import { markChanged } from './outbox'
 import {
   allocate,
@@ -201,6 +202,7 @@ export class Events {
   }
 
   @Post('api/v2/events/:id/join')
+  @UseInterceptors(Admission)
   join(
     @Current() { user }: Actor,
     @Param('id', ParseUUIDPipe) eventId: string,
@@ -219,6 +221,7 @@ export class Events {
   }
 
   @Delete('api/v2/events/:id/registration')
+  @UseInterceptors(Admission)
   cancel(
     @Current() { user }: Actor,
     @Param('id', ParseUUIDPipe) eventId: string,
