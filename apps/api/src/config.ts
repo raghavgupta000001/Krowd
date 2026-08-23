@@ -10,6 +10,15 @@ const environment = z.object({
   JWT_SECRET: z.string().min(32).optional(),
   SUPER_ADMIN_SUB: z.string().min(1).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+  KAFKA_BROKER: z
+    .string()
+    .regex(/^[a-zA-Z0-9._-]+:[0-9]{1,5}$/)
+    .optional(),
+  LIVE_SCOPE: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,64}$/)
+    .default('main'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 })
 
@@ -23,6 +32,8 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     const keys = parsed.error.issues.map((issue) => issue.path.join('.'))
     throw new Error(`Invalid server configuration: ${keys.join(', ')}`)
   }
+  if (Boolean(parsed.data.REDIS_URL) !== Boolean(parsed.data.KAFKA_BROKER))
+    throw new Error('Set REDIS_URL and KAFKA_BROKER together')
   if (parsed.data.NODE_ENV === 'production' && (!parsed.data.JWT_SECRET || !env.GOOGLE_CLIENT_ID)) {
     throw new Error('Set JWT_SECRET and GOOGLE_CLIENT_ID in production')
   }
