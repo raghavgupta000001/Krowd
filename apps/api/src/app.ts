@@ -1,3 +1,4 @@
+import { Admission, SharedRedis } from './admission'
 import { Teams } from './teams'
 import { Catalog } from './catalog'
 import { Events } from './events'
@@ -63,6 +64,8 @@ export async function createApp(
     {
       module: AppModule,
       providers: [
+        SharedRedis,
+        Admission,
         Sessions,
         { provide: 'CONFIG', useValue: config },
         { provide: OAuth2Client, useValue: google },
