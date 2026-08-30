@@ -1,3 +1,4 @@
+import { Streams } from './streams'
 import { LiveUpdates } from './live'
 import { Admission, SharedRedis } from './admission'
 import { Teams } from './teams'
@@ -52,6 +53,7 @@ class HealthController {
 
 @Module({
   controllers: [
+    Streams,
     Teams,
     HealthController,
     AccountController,

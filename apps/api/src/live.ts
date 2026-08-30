@@ -15,6 +15,9 @@ export const snapshot = change.extend({
   waiting: z.int().nonnegative(),
   capacity: z.int().positive().nullable(),
   cancelled: z.boolean(),
+  opensAt: z.iso.datetime().nullable(),
+  closesAt: z.iso.datetime().nullable(),
+  endsAt: z.iso.datetime(),
 })
 
 function decode<T>(schema: z.ZodType<T>, raw: string) {
@@ -171,6 +174,9 @@ export class LiveUpdates {
           where: { id: eventId },
           select: {
             published: true,
+            opensAt: true,
+            closesAt: true,
+            endsAt: true,
             cancelledAt: true,
             archivedAt: true,
             capacity: true,
@@ -192,6 +198,9 @@ export class LiveUpdates {
       confirmed: event._count.registrations,
       waiting: event._count.bookings,
       capacity: event.capacity,
+      opensAt: event.opensAt?.toISOString() ?? null,
+      closesAt: event.closesAt?.toISOString() ?? null,
+      endsAt: event.endsAt.toISOString(),
       cancelled: !!(event.cancelledAt || event.archivedAt),
     }
     await this.redis.client!.eval(
