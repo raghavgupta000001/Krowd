@@ -33,6 +33,22 @@ const eventInfo = {
 }
 const orderBy: Prisma.EventOrderByWithRelationInput[] = [{ startsAt: 'asc' }, { id: 'asc' }]
 
+export function studioScope({ user, superAdmin }: Pick<Actor, 'user' | 'superAdmin'>) {
+  const mine = { userId: user.id }
+  const manage: Prisma.ClubWhereInput = superAdmin
+    ? {}
+    : {
+        OR: [
+          { members: { some: mine } },
+          { organization: { members: { some: { ...mine, role: 'ORG_ADMIN' } } } },
+        ],
+      }
+  const visible: Prisma.EventWhereInput = superAdmin
+    ? {}
+    : { OR: [{ club: manage }, { staff: { some: { ...mine, role: 'ORGANIZER' } } }] }
+  return { manage, visible }
+}
+
 @Controller('api/v2')
 export class Catalog {
   constructor(private db: PrismaClient) {}
@@ -81,7 +97,10 @@ export class Catalog {
 
   @Get('events/:id')
   details(@Param('id', ParseUUIDPipe) id: string) {
-    return this.db.event.findFirstOrThrow({ where: { id, published: true }, include: eventInfo })
+    return this.db.event.findFirstOrThrow({
+      where: { id, published: true },
+      include: { ...eventInfo, liveChange: { select: { revision: true } } },
+    })
   }
 
   @Get('events/:id/poster')
@@ -212,15 +231,7 @@ export class Catalog {
   @Get('studio')
   @UseGuards(Sessions)
   async studio(@Current() { user, superAdmin }: Actor) {
-    const mine = { userId: user.id }
-    const manage: Prisma.ClubWhereInput = superAdmin
-      ? {}
-      : {
-          OR: [
-            { members: { some: mine } },
-            { organization: { members: { some: { ...mine, role: 'ORG_ADMIN' } } } },
-          ],
-        }
+    const { manage, visible } = studioScope({ user, superAdmin })
     const [clubs, events] = await this.db.$transaction([
       this.db.club.findMany({
         where: manage,
@@ -228,9 +239,7 @@ export class Catalog {
         orderBy: { name: 'asc' },
       }),
       this.db.event.findMany({
-        where: superAdmin
-          ? {}
-          : { OR: [{ club: manage }, { staff: { some: { ...mine, role: 'ORGANIZER' } } }] },
+        where: visible,
         include: { ...eventInfo, _count: { select: { ...eventInfo._count.select, saves: true } } },
         orderBy,
       }),
