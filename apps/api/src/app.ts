@@ -1,3 +1,4 @@
+import { LiveUpdates } from './live'
 import { Admission, SharedRedis } from './admission'
 import { Teams } from './teams'
 import { Catalog } from './catalog'
@@ -19,7 +20,15 @@ import type { Health, Readiness } from '@eigen/contracts'
 
 @Controller('api/v2')
 class HealthController {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private live: LiveUpdates,
+  ) {}
+
+  @Get('health/live')
+  streaming() {
+    return this.live.status()
+  }
 
   @Get('health')
   @ApiResponse({ status: HttpStatus.OK, example: { status: 'ok' } })
@@ -65,6 +74,7 @@ export async function createApp(
       module: AppModule,
       providers: [
         SharedRedis,
+        LiveUpdates,
         Admission,
         Sessions,
         { provide: 'CONFIG', useValue: config },
