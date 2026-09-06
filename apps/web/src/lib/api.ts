@@ -48,7 +48,11 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
   const send = async () => {
     if (!retryable) return sendOnce()
     let response = await sendOnce().catch(sendOnce)
-    for (let attempt = 0; attempt < 2 && response.status === 429; attempt++) {
+    const joining =
+      path.endsWith('/join') ||
+      (path.endsWith('/team') && (data as { action?: string })?.action === 'submit')
+    const limit = joining ? 12 : 2
+    for (let attempt = 0; attempt < limit && response.status === 429; attempt++) {
       const delay = Number(response.headers.get('Retry-After'))
       if (delay !== 1) break
       await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 500))
