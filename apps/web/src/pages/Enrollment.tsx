@@ -117,6 +117,7 @@ export default function Enrollment({
   open: boolean
   change: Change
 }) {
+  const [requesting, setRequesting] = useState(false)
   const [revision, refresh] = useState(0)
   const { hash, pathname } = useLocation()
   const navigate = useNavigate()
@@ -150,7 +151,9 @@ export default function Enrollment({
   const queued =
     waiting > 0 || (remaining !== null && remaining < (team?.members.length ?? event.minTeamSize))
   const run = async (route: string, body?: unknown, method = 'POST') => {
+    setRequesting(true)
     const ok = await change(path + '/' + route, body, method)
+    setRequesting(false)
     if (ok && invite) navigate(pathname, { replace: true })
     reload()
     refresh((n) => n + 1)
@@ -159,6 +162,11 @@ export default function Enrollment({
   const active = !['Archived', 'Cancelled', 'Completed'].includes(phase(event))
   return (
     <section className="stack border-t pt-4">
+      {requesting && (
+        <p role="status" className="font-semibold">
+          Processing your request… Keep this tab open.
+        </p>
+      )}
       <div className="flex justify-between flex-wrap gap-2">
         <strong>{remaining === null ? 'Unlimited capacity' : seats(remaining) + ' left'}</strong>
         <button
