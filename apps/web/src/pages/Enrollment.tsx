@@ -105,11 +105,13 @@ function Members({ team, edit, change }: { team: Team; edit: boolean; change: Te
 }
 
 export default function Enrollment({
+  sync,
   reload,
   event,
   open,
   change,
 }: {
+  sync: number
   reload: () => void
   event: Listing
   open: boolean
@@ -120,7 +122,10 @@ export default function Enrollment({
   const navigate = useNavigate()
   const invite = new URLSearchParams(hash.slice(1)).get('invite')
   const path = '/events/' + event.id
-  const { data, error } = useResource<Registration>(path + '/registration?revision=' + revision)
+  const { data, error } = useResource<Registration>(
+    path + '/registration?revision=' + revision,
+    sync,
+  )
   if (!data)
     return error ? (
       <p role="alert">
@@ -138,7 +143,9 @@ export default function Enrollment({
     ) : (
       <p>Checking registration…</p>
     )
-  const { state, remaining, team, waiting } = data
+  const { state, team } = data
+  const remaining = event.capacity === null ? null : event.capacity - event._count.registrations
+  const waiting = event._count.bookings
   const forming = state === 'FORMING'
   const queued =
     waiting > 0 || (remaining !== null && remaining < (team?.members.length ?? event.minTeamSize))

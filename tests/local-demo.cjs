@@ -91,7 +91,13 @@ async function start() {
   })
   app = await createApp(
     db,
-    readConfig({ DATABASE_URL: database, SUPER_ADMIN_SUB: 'owner' }),
+    readConfig({
+      DATABASE_URL: database,
+      SUPER_ADMIN_SUB: 'owner',
+      LIVE_SCOPE: 'demo',
+      REDIS_URL: 'redis://127.0.0.1:56379',
+      KAFKA_BROKER: '127.0.0.1:59092',
+    }),
     verifier,
     true,
   )
