@@ -14,6 +14,7 @@ export type Listing = {
   endsAt: string
   opensAt: string | null
   closesAt: string | null
+  liveChange?: { revision: number } | null
   capacity: number | null
   minTeamSize: number
   maxTeamSize: number

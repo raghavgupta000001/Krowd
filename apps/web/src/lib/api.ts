@@ -45,7 +45,17 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
       body: data instanceof FormData ? data : JSON.stringify(data),
     })
   // Reuse the original command key even if the first response was lost.
-  const send = () => (retryable ? sendOnce().catch(sendOnce) : sendOnce())
+  const send = async () => {
+    if (!retryable) return sendOnce()
+    let response = await sendOnce().catch(sendOnce)
+    for (let attempt = 0; attempt < 2 && response.status === 429; attempt++) {
+      const delay = Number(response.headers.get('Retry-After'))
+      if (delay !== 1) break
+      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 500))
+      response = await sendOnce()
+    }
+    return response
+  }
   let response = await send()
   if (response.status === 401 && path !== '/auth/google') {
     refreshing ??= fetch('/api/v2/auth/refresh', { method: 'POST', headers }).finally(() => {

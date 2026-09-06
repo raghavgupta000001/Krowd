@@ -1,3 +1,4 @@
+import { availability, countdown, useLive } from '@/lib/live'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from 'lucide-react'
@@ -38,12 +39,15 @@ export function Detail({ reader }: { reader: Reader }) {
   const { id } = useParams()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
   const [revision, reload] = useState(0)
-  const { data: event, error } = useResource<Listing>('/events/' + id, revision)
-  if (!event) return <Loading error={error} />
+  const path = '/events/' + id
+  const feed = useLive(path)
+  const { data: initial, error } = useResource<Listing>(path, revision + feed.revision)
+  if (!initial) return <Loading error={error} />
+  const event = availability(initial, feed.snapshot)
   const mine = reader.library?.find((e) => e.id === event.id)
   const status = phase(event)
   const deadline = event.closesAt ?? event.endsAt
@@ -97,9 +101,36 @@ export function Detail({ reader }: { reader: Reader }) {
             {event.location}
           </p>
           {open && <p>Registration closes {when(deadline)}</p>}
-          {status === 'Scheduled' && event.opensAt && (
-            <p>Registration opens {when(event.opensAt)}</p>
-          )}
+          {event.opensAt &&
+            Date.parse(event.opensAt) > now &&
+            !event.cancelledAt &&
+            !event.archivedAt && (
+              <div className="rounded-xl bg-[#122624] p-4 text-white">
+                <p>Registration opens {when(event.opensAt)}</p>
+                <p className="font-bold text-3xl tabular-nums text-[#c8ff60] mt-2">
+                  {countdown(Date.parse(event.opensAt) - now)}
+                </p>
+              </div>
+            )}
+          {event.capacity &&
+            !event.cancelledAt &&
+            !event.archivedAt &&
+            now < Date.parse(event.endsAt) && (
+              <div>
+                <div className="flex justify-between gap-2 text-xs font-bold">
+                  <span>
+                    {event._count.registrations} / {event.capacity} confirmed
+                  </span>
+                  <span>{feed.live ? 'Live updates' : 'Periodic updates'}</span>
+                </div>
+                <progress
+                  aria-label="Seats filled"
+                  className="w-full h-2 accent-emerald-600"
+                  max={event.capacity}
+                  value={event._count.registrations}
+                />
+              </div>
+            )}
           <div className="flex items-center justify-between gap-2">
             <strong>
               {formatGroup(event)} · {event.capacity ? seats(event.capacity) : 'Unlimited seats'}
@@ -112,6 +143,12 @@ export function Detail({ reader }: { reader: Reader }) {
           {reader.library ? (
             <Enrollment
               reload={() => reload((n) => n + 1)}
+              sync={
+                mine?.registrations.length
+                  ? (event.minTeamSize > 1 ? (event.liveChange?.revision ?? 0) : feed.queueChange) +
+                    feed.revision
+                  : 0
+              }
               key={event.id}
               event={event}
               open={open}

@@ -14,7 +14,8 @@ export const snapshot = change.extend({
   confirmed: z.int().nonnegative(),
   waiting: z.int().nonnegative(),
   capacity: z.int().positive().nullable(),
-  cancelled: z.boolean(),
+  cancelledAt: z.iso.datetime().nullable(),
+  archivedAt: z.iso.datetime().nullable(),
   opensAt: z.iso.datetime().nullable(),
   closesAt: z.iso.datetime().nullable(),
   endsAt: z.iso.datetime(),
@@ -201,7 +202,8 @@ export class LiveUpdates {
       opensAt: event.opensAt?.toISOString() ?? null,
       closesAt: event.closesAt?.toISOString() ?? null,
       endsAt: event.endsAt.toISOString(),
-      cancelled: !!(event.cancelledAt || event.archivedAt),
+      cancelledAt: event.cancelledAt?.toISOString() ?? null,
+      archivedAt: event.archivedAt?.toISOString() ?? null,
     }
     await this.redis.client!.eval(
       publish,
