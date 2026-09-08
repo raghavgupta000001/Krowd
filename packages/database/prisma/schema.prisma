@@ -28,6 +28,7 @@ model User {
   qrCodeIdentifier String                   @unique @default(uuid()) @db.Uuid
   createdAt        DateTime                 @default(now())
   sessions         Session[]
+  scans            AttendanceScan[]
   memberships      OrganizationMembership[]
   clubs            ClubMembership[]
   duties           Assignment[]
@@ -106,6 +107,7 @@ model Event {
   teams         Team[]
   bookings      Booking[]
   liveChange    LiveChange?
+  scans         AttendanceScan[]
   notices       RegistrationNotice[]
   category      String               @default("Other")
   description   String               @default("")
@@ -145,6 +147,7 @@ model Registration {
   userId    String           @db.Uuid
   status    AttendanceStatus @default(REGISTERED)
   passId    String           @unique @default(uuid()) @db.Uuid
+  scans     AttendanceScan[]
   teamId    String?          @db.Uuid
   team      Team?            @relation(fields: [teamId], references: [id], onDelete: Cascade)
   bookingId Int?
@@ -259,4 +262,23 @@ model LiveChange {
   changedAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([pending, changedAt])
+}
+
+// A re-entry creates another scan. Registration.status remains the current state.
+model AttendanceScan {
+  id             Int              @id @default(autoincrement())
+  eventId        String           @db.Uuid
+  event          Event            @relation(fields: [eventId], references: [id])
+  registrationId String           @db.Uuid
+  registration   Registration     @relation(fields: [registrationId], references: [id])
+  actorId        String           @db.Uuid
+  actor          User             @relation(fields: [actorId], references: [id])
+  direction      AttendanceStatus
+  source         String
+  requestId      String?          @db.Uuid
+  scannedAt      DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@unique([actorId, requestId])
+  @@index([eventId, id])
+  @@index([registrationId, id])
 }
