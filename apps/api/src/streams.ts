@@ -1,6 +1,6 @@
 import { Controller, Param, ParseUUIDPipe, Sse, UseGuards, type MessageEvent } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
-import { auditTime, filter, map, merge, takeUntil, timer, type Observable } from 'rxjs'
+import { Subject, auditTime, filter, map, merge, takeUntil, timer, type Observable } from 'rxjs'
 import { studioScope } from './catalog'
 import { LiveUpdates } from './live'
 import { Current, Sessions, type Actor } from './session'
@@ -11,6 +11,12 @@ export class Streams {
     private db: PrismaClient,
     private live: LiveUpdates,
   ) {}
+
+  private readonly stop = new Subject<void>()
+  onModuleDestroy() {
+    this.stop.next()
+    this.stop.complete()
+  }
 
   private pulse() {
     return timer(0, 10000).pipe(map(() => ({ data: { live: this.live.status().live } })))
@@ -28,7 +34,7 @@ export class Streams {
         filter((change) => change.eventId === event.id),
         map((data) => ({ data })),
       ),
-    )
+    ).pipe(takeUntil(this.stop))
   }
 
   @Sse('studio/live')
@@ -45,6 +51,6 @@ export class Streams {
       auditTime(500),
       map(() => ({ data: { refresh: true } })),
     )
-    return merge(this.pulse(), updates).pipe(takeUntil(timer(60000)))
+    return merge(this.pulse(), updates).pipe(takeUntil(timer(60000)), takeUntil(this.stop))
   }
 }

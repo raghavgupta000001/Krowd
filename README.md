@@ -1,6 +1,6 @@
 # Eigen
 
-A multi-college event platform in development. Phase 3 adds individual and team registration, waitlists and personal QR passes. Visitors can explore events across colleges. Any signed-in student can register for a public event. Organizers can publish events, manage roles and check participation. The stack uses React, NestJS and PostgreSQL.
+A multi-college event platform in development. Phase 4 adds scheduled flash registration and live dashboards to individual and team registration. Visitors can explore events across colleges. Any signed-in student can register for a public event. Organizers can publish events, manage roles and check participation. The stack uses React, NestJS, PostgreSQL, Redis and Kafka.
 
 ## Run locally
 
@@ -17,14 +17,14 @@ docker compose up --build -d --wait
 
 The stack runs migrations on startup and uses local-only credentials. Browsing the live catalog requires no account. Personal and organizer pages require Google sign-in or the separate local test harness below. This Compose setup runs Vite in development mode. Keep it on your development machine. Rebuild after source changes.
 
-Use `docker compose logs api` to diagnose startup and `docker compose down` to stop the stack. PostgreSQL data stays in a named volume. Host ports are 5180 (web), 3100 (API) and 55432 (database).
+Use `docker compose logs api` to diagnose startup and `docker compose down` to stop the stack. PostgreSQL data stays in a named volume. Host ports are 5180 (web), 3100 (API), 55432 (database), 56379 (Redis) and 59092 (Kafka). The Kafka data volume survives restarts. Redis holds temporary data.
 
-## Try Phase 3 without Google
+## Try Phase 4 without Google
 
 Run the interactive test harness with Node 24 from the repository root. It uses a separate temporary schema in the local Compose database and the compiled web and API packages.
 
 ```sh
-docker compose up -d --wait db
+docker compose up -d --wait db redis kafka
 corepack pnpm install --frozen-lockfile
 corepack pnpm db:generate
 corepack pnpm build
@@ -35,8 +35,8 @@ Open [the test account chooser](http://127.0.0.1:5190/demo). Use the numeric loo
 
 Try these two flows in separate browser profiles or a regular and private window. Tabs in the same profile share an account.
 
-1. Open **Portfolio Review** as Student and select **Join event**. Open the same event as Teammate and select **Join waitlist**. Cancel the Student registration, then select **Refresh status** as Teammate to see the QR pass.
-2. Open **Relay Hackathon** as Student, create a team and copy the invitation link. Sign in as Teammate in the second window, paste the link and select **Join team**. As Student, refresh the status and submit the team. Repeat with Guest student and Guest teammate for the waitlist. The club admin can inspect the confirmed roster in Studio.
+1. Open **Portfolio Review** as Student and select **Join event**. Open the same event as Teammate and select **Join waitlist**. Open **Studio** as Club admin in a third profile. Watch **Registration monitor** change when Student cancels. Teammate should receive a pass automatically.
+2. Open **Relay Hackathon** as Student, create a team and copy the invitation link. Sign in as Teammate in the second window, paste the link and select **Join team**. As Student, wait for the second member to appear and submit the team. Repeat with Guest student and Guest teammate for the waitlist. The club admin can inspect the confirmed roster in Studio.
 
 The harness substitutes fixed identities for Google verification only in its own process. It has no production route, runs on loopback, and is excluded from Docker images. Use fictional data only. Ctrl+C removes its temporary schema. A forced termination may leave the isolated schema behind.
 
@@ -80,7 +80,13 @@ Web access tokens last 15 minutes. Refresh credentials rotate and expire after s
 - Open Studio with a college admin, club admin or assigned organizer account. Club and college admins create events. Assigned organizers can edit only their events. Manage handles club creation and staff invitations.
 - The editor accepts JPEG, PNG or WebP up to 5 MiB and 20 megapixels. The API stores a resized WebP separately in PostgreSQL. Generated category artwork is the fallback. For larger catalogs, move image bytes to object storage before scaling.
 - A draft stays private until published. The registration window defaults to publication through event end. Cancellation removes an event from discovery and blocks new registrations. Direct links for previously published events preserve status and history. Drafts, cancelled events and completed events can be archived.
-- The studio shows registration totals, current check-ins, bookmarks and a searchable roster. Counts refresh when the page loads or after an edit. Streaming updates come later.
+- The studio shows registration totals, current check-ins, bookmarks and a searchable roster. The registration monitor shows active capped events. Seat changes and check-ins refresh Studio automatically.
+
+## Flash registration
+
+In Studio, create an event, enter a participant capacity and set **Registration opens** to a future time. Publish and open its detail page. A countdown uses the browser clock. The API checks the registration window again under the event lock. All events use the same admission controls.
+
+The [live health endpoint](http://localhost:5180/api/v2/health/live) reports Redis, Kafka and the live feed separately from API readiness. For the data flow, recovery behavior, test results and limitations, see [Flash registration](docs/flash.md).
 
 ## Registration rules
 
@@ -90,7 +96,7 @@ Studio accepts a limit in people or an empty field for unlimited capacity. Exist
 - A student can have one entry per event. Submission locks the roster and requests one seat per member as a single booking. Waitlist position counts bookings. If the first team needs more seats than are available, later teams wait too.
 - Registration changes are accepted during the event’s registration window. Before attendance, individuals can cancel and leaders can disband a team. Cancellation and capacity increases during the window promote eligible bookings in order. A single PostgreSQL transaction locks the event and records notices alongside seat changes.
 - Open **My events** for recent activity and follow an event link to view or print a personal pass. Each confirmed member gets a separate code. Closing registration keeps passes valid through event end. Cancelling a registration or the event invalidates the pass. Only confirmed entries appear on the attendance roster.
-- Status updates on page load, after an action or with **Refresh status**. The activity list shows the latest 50 notices. These are in-app updates.
+- Live counts are estimates until your own registration is confirmed. **Refresh status** retrieves the latest state directly. The activity list shows the latest 50 notices. These are in-app updates.
 
 The API paths below are relative to `/api/v2` and require a signed-in account. Send an optional UUID in the `Idempotency-Key` header on registration mutations. Reuse it for retries of the same action. A changed request with the same key returns 409. A replay returns the original result, so read current status separately.
 
@@ -104,10 +110,10 @@ The API paths below are relative to `/api/v2` and require a signed-in account. S
 
 ## Work on the code
 
-Use Node 24 with Corepack. The repository pins pnpm. From a POSIX shell, start just the database and load the example settings into the shell.
+Use Node 24 with Corepack. The repository pins pnpm. From a POSIX shell, start the database, Redis and Kafka and load the example settings into the shell.
 
 ```sh
-docker compose up -d --wait db
+docker compose up -d --wait db redis kafka
 set -a
 . ./.env.example
 set +a
@@ -127,6 +133,7 @@ corepack pnpm lint
 corepack pnpm format:check
 corepack pnpm build
 TEST_DATABASE_URL=postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen corepack pnpm test
+node tests/flash.cjs 120 48
 ```
 
 The tests exercise the compiled API. The integration test runs migrations in a disposable schema and injects a simulated Google verifier into the test process. It skips when TEST_DATABASE_URL is absent. Use a development database only. CI also starts the full stack and runs the smoke checks through the web proxy.
@@ -139,4 +146,4 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 
 ## First release
 
-Next, demonstrate flash registration with Redis, Kafka and live counts. Benchmark concurrent traffic before setting traffic targets. Keep AI, ML and Kubernetes outside the first release.
+Before a public launch, configure protected service endpoints, set resource limits, test recovery and repeat the load test on the target hardware. Keep AI, ML and Kubernetes outside the first release.

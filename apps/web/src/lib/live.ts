@@ -24,6 +24,7 @@ export function useLive(path: string, reconnect = 0) {
     let retry: number | undefined
     let previous: Update | undefined
     let lastPulse = 0
+    let degraded = false
     let lastRead = 0
     const refresh = () => {
       lastRead = Date.now()
@@ -35,14 +36,18 @@ export function useLive(path: string, reconnect = 0) {
       source.onmessage = (e) => {
         const msg = JSON.parse(e.data)
         if ('live' in msg) {
+          if (degraded && msg.live) refresh()
+          degraded = !msg.live
           lastPulse = msg.live ? Date.now() : 0
           setLive(msg.live)
         } else if (msg.refresh) refresh()
         else if (msg.eventId) {
-          // A growing queue cannot change the place of someone already waiting.
+          // Individual joins each add one person and one revision. A larger revision
+          // gap can hide a cancellation and promotion even if the queue grew overall.
           if (
             !previous ||
-            msg.waiting < previous.waiting ||
+            msg.revision - previous.revision >
+              msg.confirmed + msg.waiting - previous.confirmed - previous.waiting ||
             msg.capacity !== previous.capacity ||
             msg.cancelledAt
           )
