@@ -61,3 +61,17 @@ export async function checkGrant(
   requireAccess(scopeId === organizationId)
   return (await db.organization.findUniqueOrThrow({ where: { id: organizationId } })).name
 }
+
+export async function eventStaff(db: Database, actor: Principal, id: string, editing = false) {
+  const event = await db.event.findUniqueOrThrow({
+    where: { id },
+    include: { club: true, staff: { where: { userId: actor.user.id } } },
+  })
+  const duty = event.staff[0]?.role
+  requireAccess(
+    duty === 'ORGANIZER' ||
+      (!editing && duty === 'VOLUNTEER') ||
+      (await managesClub(db, actor, event.club)),
+  )
+  return event
+}

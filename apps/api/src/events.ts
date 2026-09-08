@@ -10,7 +10,6 @@ import {
   validateRules,
 } from './seats'
 import {
-  BadRequestException,
   Body,
   Headers,
   Delete,
@@ -19,7 +18,6 @@ import {
   UseInterceptors,
   Controller,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -29,7 +27,7 @@ import {
 } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
 import { z } from 'zod'
-import { audit, managesClub, requireAccess } from './access'
+import { audit, eventStaff, managesClub, requireAccess } from './access'
 import { Current, Sessions, type Actor } from './session'
 import { parse } from './input'
 
@@ -45,20 +43,6 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 @UseGuards(Sessions)
 export class Events {
   constructor(private db: PrismaClient) {}
-
-  private async staff(actor: Actor, id: string, editing = false) {
-    const event = await this.db.event.findUniqueOrThrow({
-      where: { id },
-      include: { club: true, staff: { where: { userId: actor.user.id } } },
-    })
-    const duty = event.staff[0]?.role
-    requireAccess(
-      duty === 'ORGANIZER' ||
-        (!editing && duty === 'VOLUNTEER') ||
-        (await managesClub(this.db, actor, event.club)),
-    )
-    return event
-  }
 
   @Post('api/v2/clubs/:id/events')
   @UseInterceptors(PosterUpload)
@@ -97,7 +81,7 @@ export class Events {
     @Body() body: unknown,
     @UploadedFile() file?: { buffer: Buffer },
   ) {
-    const { club, published } = await this.staff(actor, id, true)
+    const { club, published } = await eventStaff(this.db, actor, id, true)
     const { data, poster } = await readEvent(body, file)
     if (published && data.published === false)
       throw new ConflictException('Published events can only be cancelled')
@@ -145,7 +129,7 @@ export class Events {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
   ) {
-    const { club } = await this.staff(actor, id, true)
+    const { club } = await eventStaff(this.db, actor, id, true)
     const { action } = parse(
       z.strictObject({ action: z.enum(['publish', 'cancel', 'archive']) }),
       body,
@@ -287,14 +271,14 @@ export class Events {
 
   @Get('api/v2/studio/:id/poster')
   async preview(@Current() actor: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
-    await this.staff(actor, eventId, true)
+    await eventStaff(this.db, actor, eventId, true)
     const image = await this.db.poster.findUniqueOrThrow({ where: { eventId } })
     return new StreamableFile(Buffer.from(image.bytes), { type: 'image/webp' })
   }
 
   @Get(['api/v1/events/:id/attendees', 'api/v2/studio/:id/attendees'])
   async attendees(@Current() actor: Actor, @Param('id', ParseUUIDPipe) eventId: string) {
-    const event = await this.staff(actor, eventId)
+    const event = await eventStaff(this.db, actor, eventId)
     if (event.minTeamSize > 1) {
       const teams = await this.db.team.findMany({
         where: { eventId, members: { some: { booking: { confirmed: true } } } },
@@ -330,52 +314,5 @@ export class Events {
         data: entries.map(({ id, user, status }) => ({ _id: id, user, status })),
       },
     }
-  }
-
-  @Post('api/v1/events/:id/scan')
-  @HttpCode(200)
-  async scan(
-    @Current() actor: Actor,
-    @Param('id', ParseUUIDPipe) eventId: string,
-    @Body() body: unknown,
-  ) {
-    const { club, published, cancelledAt, archivedAt } = await this.staff(actor, eventId)
-    if (!published || cancelledAt || archivedAt) throw new ConflictException('Inactive event')
-    const { qrCodeIdentifier, scanType } = parse(
-      z.strictObject({ qrCodeIdentifier: z.uuid(), scanType: z.enum(['IN', 'OUT']) }),
-      body,
-    )
-    return this.db.$transaction(async (tx) => {
-      await lockEvent(tx, eventId)
-      if (
-        !(await tx.event.findFirst({
-          where: { id: eventId, ...discoverable, endsAt: { gt: new Date() } },
-        }))
-      )
-        throw new ConflictException('Inactive event')
-      const pass = await tx.registration.findFirst({
-        where: { eventId, passId: qrCodeIdentifier },
-        select: { user: { select: { id: true, name: true } } },
-      })
-      const student =
-        pass?.user ?? (await tx.user.findUniqueOrThrow({ where: { qrCodeIdentifier } }))
-      const where = { eventId, userId: student.id, booking: { confirmed: true } }
-      requireAccess(!!(await tx.registration.findFirst({ where })))
-      const updated = await tx.registration.updateMany({
-        where: { ...where, status: scanType === 'IN' ? { in: ['REGISTERED', 'OUT'] } : 'IN' },
-        data: { status: scanType },
-      })
-      if (!updated.count) throw new BadRequestException('Invalid or duplicate scan')
-      await markChanged(tx, eventId)
-      await tx.auditLog.create({
-        data: audit(
-          actor.user.id,
-          club.organizationId,
-          'scan.' + scanType,
-          eventId + '/' + student.id,
-        ),
-      })
-      return { message: student.name + ' marked ' + scanType }
-    })
   }
 }
