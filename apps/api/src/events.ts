@@ -233,7 +233,7 @@ export class Events {
     )
   }
 
-  @Get('api/v1/events/my-club-events')
+  @Get(['api/v1/events/my-club-events', 'api/v2/attendance'])
   async roster(@Current() { user, superAdmin }: Actor) {
     const current = { userId: user.id }
     const events = await this.db.event.findMany({
@@ -260,6 +260,7 @@ export class Events {
         title: e.title,
         clubName: e.club.name,
         date: e.startsAt,
+        endsAt: e.endsAt,
         startTime: clock.format(e.startsAt),
         endTime: clock.format(e.endsAt),
         location: e.location,
