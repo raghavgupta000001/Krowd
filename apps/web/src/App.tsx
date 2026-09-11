@@ -1,3 +1,4 @@
+import { Duties, Attendance } from './pages/Attendance'
 import Studio from './pages/Studio'
 import { Detail, Library, Campuses } from './pages/Directory'
 import './App.css'
@@ -123,6 +124,9 @@ function Portal() {
   const studio =
     manage ||
     colleges.some((c) => c.clubs.some((k) => k.duties.some((d) => d.role === 'ORGANIZER')))
+  const checkIn =
+    studio ||
+    colleges.some((c) => c.clubs.some((k) => k.duties.some((d) => d.role === 'VOLUNTEER')))
   const reader = { library: data?.library, change }
   const publicPage =
     (!!data && ['/saved', '/my-events'].includes(pathname)) ||
@@ -171,6 +175,8 @@ function Portal() {
           )}
           <fieldset disabled={busy} className="min-w-0">
             <Routes>
+              {checkIn && <Route path="/attendance" element={<Duties />} />}
+              {checkIn && <Route path="/attendance/:id" element={<Attendance />} />}
               {studio && <Route path="/studio" element={<Studio change={change} />} />}
               {manage && (
                 <Route
@@ -266,6 +272,7 @@ function Portal() {
         count={data?.inbox.length ?? 0}
         change={change}
         manage={manage}
+        checkIn={checkIn}
         studio={studio}
       />
       {publicPage ? (

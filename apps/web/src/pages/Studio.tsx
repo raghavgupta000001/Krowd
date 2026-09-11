@@ -509,6 +509,13 @@ export default function Studio({ change }: { change: Change }) {
             <div className="flex flex-wrap gap-2">
               {active && <Button onClick={() => set(event)}>Edit</Button>}
               {event.published && (
+                <Button asChild>
+                  <Link to={'/attendance/' + event.id}>
+                    {active ? 'Check-in' : 'Attendance report'}
+                  </Link>
+                </Button>
+              )}
+              {event.published && (
                 <Button variant="outline" onClick={() => toggle(open === event.id ? '' : event.id)}>
                   {open === event.id ? 'Hide participants' : 'Participants'}
                 </Button>
