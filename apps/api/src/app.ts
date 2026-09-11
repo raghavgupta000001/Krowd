@@ -1,3 +1,4 @@
+import { Reports } from './reports'
 import { Attendance } from './attendance'
 import { Streams } from './streams'
 import { LiveUpdates } from './live'
@@ -54,6 +55,7 @@ class HealthController {
 
 @Module({
   controllers: [
+    Reports,
     Attendance,
     Streams,
     Teams,

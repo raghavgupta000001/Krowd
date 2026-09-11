@@ -68,10 +68,7 @@ export async function eventStaff(db: Database, actor: Principal, id: string, edi
     include: { club: true, staff: { where: { userId: actor.user.id } } },
   })
   const duty = event.staff[0]?.role
-  requireAccess(
-    duty === 'ORGANIZER' ||
-      (!editing && duty === 'VOLUNTEER') ||
-      (await managesClub(db, actor, event.club)),
-  )
-  return event
+  const canManage = duty === 'ORGANIZER' || (await managesClub(db, actor, event.club))
+  requireAccess(canManage || (!editing && duty === 'VOLUNTEER'))
+  return { ...event, canManage }
 }
