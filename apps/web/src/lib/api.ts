@@ -32,7 +32,9 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  const retryable = method !== 'GET' && /^\/events\/[^/]+\/(join|registration|team)$/.test(path)
+  const retryable =
+    method !== 'GET' &&
+    /^\/events\/[^/]+\/(join|registration|team|scan|attendance\/manual)$/.test(path)
   const headers = {
     ...(retryable ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
     'X-Eigen': 'web',
