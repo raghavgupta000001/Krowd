@@ -270,6 +270,10 @@ export default function Enrollment({
                   : 'Ready for check-in'}
             </strong>
             <p className="text-xs mt-1">Show this pass at the entrance. Keep it private.</p>
+            <details className="my-3 print:hidden">
+              <summary className="cursor-pointer">Show pass code</summary>
+              <code className="select-all break-all">{data.passId}</code>
+            </details>
             <button className="underline mt-2 print:hidden" onClick={() => window.print()}>
               Print pass
             </button>

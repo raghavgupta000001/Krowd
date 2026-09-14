@@ -1,3 +1,4 @@
+import PassReader from './PassReader'
 import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Download, RefreshCw } from 'lucide-react'
@@ -166,6 +167,7 @@ function Desk({ id }: { id: string }) {
               ))}
             </div>
           </div>
+          {!closed && <PassReader busy={busy} submit={record} />}
           {closed && <p>Check-in is closed. The attendance report is available below.</p>}
         </>
       )}
