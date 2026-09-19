@@ -12,13 +12,9 @@ class EventService {
     return data.map((e) => EventModel.fromJson(e)).toList();
   }
 
-  Future<List<dynamic>> fetchAttendees(String eventId) async {
+  Future<Roster> fetchAttendees(String eventId) async {
     final data = (await api.send('events/$eventId/attendees'))['data'];
-    final records = data is List ? data : data['data'] as List;
-    if (data is Map && data['type'] == 'TEAM') {
-      return records.map((e) => TeamModel.fromJson(e)).toList();
-    }
-    return records.map((e) => AttendanceModel.fromJson(e)).toList();
+    return Roster.fromJson(data);
   }
 
   Future<String> submitScan(
@@ -33,4 +29,28 @@ class EventService {
     );
     return response['message'] as String;
   }
+}
+
+class Roster {
+  final List<Object> entries;
+  final bool canExport;
+  const Roster(this.entries, {this.canExport = false});
+  factory Roster.fromJson(dynamic data) {
+    final records = data is List ? data : data['data'] as List;
+    final team = data is Map && data['type'] == 'TEAM';
+    return Roster(
+      records
+          .map<Object>(
+            (e) => team ? TeamModel.fromJson(e) : AttendanceModel.fromJson(e),
+          )
+          .toList(),
+      canExport: data is Map && data['canExport'] == true,
+    );
+  }
+  List<AttendanceModel> get people => [
+    for (final item in entries)
+      if (item is TeamModel) ...item.members else item as AttendanceModel,
+  ];
+  List<AttendanceModel> withStatus(String status) =>
+      people.where((member) => member.status == status).toList();
 }

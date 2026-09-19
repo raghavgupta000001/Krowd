@@ -291,6 +291,7 @@ export class Events {
       return {
         data: {
           type: 'TEAM',
+          canExport: event.canManage,
           data: teams.map((t) => ({
             _id: t.id,
             teamName: t.name,
@@ -312,6 +313,7 @@ export class Events {
     return {
       data: {
         type: 'INDIVIDUAL',
+        canExport: event.canManage,
         data: entries.map(({ id, user, status }) => ({ _id: id, user, status })),
       },
     }
