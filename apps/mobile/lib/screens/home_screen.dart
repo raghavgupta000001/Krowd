@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/event_model.dart';
 import '../services/event_service.dart';
-import 'event_details_screen.dart'; // <-- UNCOMMENTED THIS!
+import '../services/api.dart';
+import 'event_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,10 +24,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _myEvents = _eventService.fetchMyEvents();
   }
 
-  // Helper function to make MongoDB dates look pretty (e.g., "Oct 12")
+  // The v1 roster uses Indian Standard Time for start and end times.
   String _formatDate(String dateString) {
     try {
-      final DateTime parsed = DateTime.parse(dateString);
+      final DateTime parsed = DateTime.parse(
+        dateString,
+      ).toUtc().add(const Duration(hours: 5, minutes: 30));
       return DateFormat('MMM dd').format(parsed);
     } catch (e) {
       return dateString;
@@ -38,20 +41,40 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('MY DUTY ROSTER', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+        title: const Text(
+          'MY DUTY ROSTER',
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.5),
+        ),
         backgroundColor: Colors.black,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh duties',
+            icon: const Icon(Icons.refresh),
+            onPressed: () =>
+                setState(() => _myEvents = _eventService.fetchMyEvents()),
+          ),
+        ],
       ),
       body: FutureBuilder<List<EventModel>>(
         future: _myEvents,
         builder: (context, snapshot) {
           // 1. Show a loading spinner while waiting for the server
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Colors.white));
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            );
           }
 
           // 2. Handle errors
           if (snapshot.hasError) {
-            return Center(child: Text('Error loading events.', style: TextStyle(color: Colors.red.shade300)));
+            return Center(
+              child: Text(
+                snapshot.error is ApiFailure
+                    ? snapshot.error.toString()
+                    : 'Error loading events.',
+                style: TextStyle(color: Colors.red.shade300),
+              ),
+            );
           }
 
           // 3. Handle Empty State (No clubs or no events created yet)
@@ -102,20 +125,32 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               // Event Date Bubble
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.blueAccent.withOpacity(0.2),
+                  color: Colors.blueAccent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
                   children: [
                     Text(
-                      _formatDate(event.date).split(' ')[0].toUpperCase(), // Month
-                      style: const TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold),
+                      _formatDate(
+                        event.date,
+                      ).split(' ')[0].toUpperCase(), // Month
+                      style: const TextStyle(
+                        color: Colors.blueAccent,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       _formatDate(event.date).split(' ').last, // Day
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -129,7 +164,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       event.title,
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -139,11 +178,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.access_time, color: Colors.grey, size: 14),
+                        const Icon(
+                          Icons.access_time,
+                          color: Colors.grey,
+                          size: 14,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '${event.startTime} - ${event.endTime}',
-                          style: const TextStyle(color: Colors.grey, fontSize: 14),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 14,
+                          ),
                         ),
                       ],
                     ),
