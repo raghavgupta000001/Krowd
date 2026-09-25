@@ -14,6 +14,8 @@ import {
 import {
   categories,
   formatGroup,
+  seats,
+  hasWaitlist,
   phase,
   useResource,
   when,
@@ -108,9 +110,9 @@ export function Grid({ items, reader }: { items: Listing[]; reader: Reader }) {
                   status === 'Open' &&
                   event.capacity && (
                     <b>
-                      {event._count.bookings || event._count.registrations >= event.capacity
+                      {hasWaitlist(event)
                         ? 'Waitlist'
-                        : event.capacity - event._count.registrations + ' seats left'}
+                        : seats(event.capacity - event._count.registrations) + ' left'}
                     </b>
                   )
                 )}

@@ -1,3 +1,4 @@
+import { useLive } from '@/lib/live'
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -255,8 +256,9 @@ function Editor({
           />
         </label>
         <p className="text-sm">
-          Each person uses one seat. When seats run out, entries join a waitlist in submission
-          order. {teams && 'Teams are admitted together. Team sizes lock once a team forms.'}
+          For a flash opening, set a participant capacity and a registration opening time. Each
+          person uses one seat. When seats run out, entries join a waitlist in submission order.{' '}
+          {teams && 'Teams are admitted together. Team sizes lock once a team forms.'}
         </p>
       </div>
       {picture && step !== 2 && (
@@ -311,7 +313,10 @@ function Editor({
 }
 
 function Roster({ event }: { event: Managed }) {
-  const { data, error } = useResource<{ data: RosterData }>('/studio/' + event.id + '/attendees')
+  const { data, error } = useResource<{ data: RosterData }>(
+    '/studio/' + event.id + '/attendees',
+    event,
+  )
   const [term, set] = useState('')
   const attendees: Attendee[] | undefined =
     data?.data.type === 'TEAM'
@@ -349,12 +354,16 @@ function Roster({ event }: { event: Managed }) {
 
 export default function Studio({ change }: { change: Change }) {
   const [revision, refresh] = useState(0)
-  const { data, error } = useResource<StudioData>('/studio?revision=' + revision)
+  const feed = useLive('/studio', revision)
+  const { data, error } = useResource<StudioData>('/studio', revision + feed.revision)
   const [edit, set] = useState<Managed | 'new'>()
   const [open, toggle] = useState('')
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p>Loading studio…</p>
   const { clubs, events } = data
+  const capped = events.filter(
+    (e) => e.capacity && e.published && !e.cancelledAt && !e.archivedAt && phase(e) !== 'Completed',
+  )
   const ranked = events
     .filter((e) => e._count.registrations > 0 && !e.cancelledAt)
     .sort((a, b) => b._count.registrations - a._count.registrations)
@@ -397,7 +406,53 @@ export default function Studio({ change }: { change: Change }) {
           </div>
         ))}
       </div>
-      {ranked.length > 0 && (
+      {capped.length > 0 && (
+        <section className="rounded-2xl text-white bg-[#102c29] p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">Registration monitor</h2>
+            <span className="inline-flex items-center gap-2 text-sm">
+              <span
+                className={'rounded-full size-2 ' + (feed.live ? 'bg-[#c8ff60]' : 'bg-amber-300')}
+              />
+              {feed.live ? 'Live updates' : 'Periodic updates'}
+            </span>
+          </div>
+          <div className="mt-4 divide-y divide-white/15">
+            {capped.map((e) => {
+              const count = e._count.registrations
+              const full = count >= e.capacity!
+              return (
+                <div key={e.id} className="py-4">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 justify-between">
+                    <a className="font-bold wrap-anywhere hover:underline" href={'#event-' + e.id}>
+                      {e.title}
+                    </a>
+                    <span className="tabular-nums text-sm">
+                      {count} / {e.capacity} seats
+                    </span>
+                  </div>
+                  <div className="rounded-full bg-white/15 my-2 h-2">
+                    <div
+                      className="rounded-full h-2 bg-[#c8ff60] transition-all"
+                      style={{ width: (100 * count) / e.capacity! + '%' }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-white/80">
+                    <span>
+                      {e.club.name} · {e.club.organization.name}
+                    </span>
+                    <span>
+                      {full ? 'Full' : phase(e)} · {e._count.bookings}{' '}
+                      {e.minTeamSize > 1 ? 'teams waiting' : 'waiting'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+      {!capped.length && ranked.length > 0 && (
         <figure className="panel stack">
           <figcaption className="font-bold">Top events by registrations</figcaption>
           {ranked.map((event) => (
@@ -435,7 +490,7 @@ export default function Studio({ change }: { change: Change }) {
         const state = phase(event)
         const active = !event.archivedAt && !event.cancelledAt && state !== 'Completed'
         return (
-          <article key={event.id} className="panel stack">
+          <article id={'event-' + event.id} key={event.id} className="panel stack">
             <div>
               <p className="eyebrow">
                 {state} · {event.club.name} · {event.club.organization.name}
@@ -453,6 +508,13 @@ export default function Studio({ change }: { change: Change }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {active && <Button onClick={() => set(event)}>Edit</Button>}
+              {event.published && (
+                <Button asChild>
+                  <Link to={'/attendance/' + event.id}>
+                    {active ? 'Check-in' : 'Attendance report'}
+                  </Link>
+                </Button>
+              )}
               {event.published && (
                 <Button variant="outline" onClick={() => toggle(open === event.id ? '' : event.id)}>
                   {open === event.id ? 'Hide participants' : 'Participants'}
