@@ -1,6 +1,6 @@
 # Eigen
 
-A multi-college event platform in development. Phase 4 adds scheduled flash registration and live dashboards to individual and team registration. Visitors can explore events across colleges. Any signed-in student can register for a public event. Organizers can publish events, manage roles and check participation. The stack uses React, NestJS, PostgreSQL, Redis and Kafka.
+Eigen is a multi-college event platform built with React, Flutter, NestJS, PostgreSQL, Redis and Kafka. Students can discover public events across colleges, register alone or with a team and receive a personal QR pass. Phase 5 adds live attendance, check-in on web and mobile, and attendance reports.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ The stack runs migrations on startup and uses local-only credentials. Browsing t
 
 Use `docker compose logs api` to diagnose startup and `docker compose down` to stop the stack. PostgreSQL data stays in a named volume. Host ports are 5180 (web), 3100 (API), 55432 (database), 56379 (Redis) and 59092 (Kafka). The Kafka data volume survives restarts. Redis holds temporary data.
 
-## Try Phase 4 without Google
+## Try Phase 5 without Google
 
 Run the interactive test harness with Node 24 from the repository root. It uses a separate temporary schema in the local Compose database and the compiled web and API packages.
 
@@ -33,7 +33,18 @@ node tests/local-demo.cjs
 
 Open [the test account chooser](http://127.0.0.1:5190/demo). Use the numeric loopback address for this harness and localhost for the regular app to keep browser cookies separate. Try the platform owner, club admin and student. The banner switches accounts. To test invitations, send one to student@example.test, then switch to Student and open Invitations.
 
-Try these two flows in separate browser profiles or a regular and private window. Tabs in the same profile share an account.
+Use separate browser profiles or a regular and private window. Tabs in the same profile share an account.
+
+### Check someone in
+
+1. As **Student**, open **Portfolio Review** and select **Join event**. Expand **My QR pass** and **Show pass code**. Copy the code or save a screenshot of the QR.
+2. As **Door volunteer**, open **Check-in** and choose **Portfolio Review**. Paste the code and select **Record entry**. Alternatively, use **Start camera** or **Choose QR image**. A successful read submits the scan immediately. The image stays on the device.
+3. Watch **Inside now** change. Select **Exit** and scan again or paste the same code and select **Record exit**. Entry is available again after exit.
+4. Switch to **Club admin** and open the event's check-in desk from **Studio**. Search for Student, confirm a manual check-in and select **Export CSV**.
+
+### Try registration and waitlists
+
+Restart the harness for an empty roster. Portfolio Review has one seat.
 
 1. Open **Portfolio Review** as Student and select **Join event**. Open the same event as Teammate and select **Join waitlist**. Open **Studio** as Club admin in a third profile. Watch **Registration monitor** change when Student cancels. Teammate should receive a pass automatically.
 2. Open **Relay Hackathon** as Student, create a team and copy the invitation link. Sign in as Teammate in the second window, paste the link and select **Join team**. As Student, wait for the second member to appear and submit the team. Repeat with Guest student and Guest teammate for the waitlist. The club admin can inspect the confirmed roster in Studio.
@@ -108,6 +119,22 @@ The API paths below are relative to `/api/v2` and require a signed-in account. S
 | `POST /events/{id}/team` | Send an action. Use `create` with `name`, `join` with `invite`, or `submit`, `rotate`, `leave`, `cancel`, `transfer` or `remove` with `teamId`. Transfer and removal also require `memberId`. |
 | `GET /me/notices` | Read recent registration activity |
 
+## Attendance rules
+
+Each confirmed participant counts once, including individual members of a team. Staff can admit people before the scheduled start. Check-in closes when an event ends, is cancelled or is archived. The desk shows totals for the whole event even when you filter the roster. **Arrived** counts everyone who has entered at least once. **Inside now** excludes people who have left.
+
+Volunteers can view the roster and scan passes for their assigned events. Event organizers and the relevant admins can also record manual movements, see who performed each scan and download a CSV. The CSV includes all confirmed participants, their current status, number of entries and last movement in UTC. Each successful scan records a timestamp and an audit entry.
+
+| Web request under `/api/v2` | Purpose |
+| --- | --- |
+| `GET /attendance` | List events available to the signed-in staff member |
+| `GET /events/{id}/attendance` | Get totals, ten recent movements and 25 roster rows per page. Filter with `q`, `status` and `page`. |
+| `POST /events/{id}/scan` | Submit `qrCodeIdentifier` and `scanType` (`IN` or `OUT`) |
+| `POST /events/{id}/attendance/manual` | Submit `registrationId` and `scanType` |
+| `GET /events/{id}/attendance/export` | Download the full CSV |
+
+See [Flutter setup](apps/mobile/README.md) for device configuration and tests against the local demo.
+
 ## Work on the code
 
 Use Node 24 with Corepack. The repository pins pnpm. From a POSIX shell, start the database, Redis and Kafka and load the example settings into the shell.
@@ -141,8 +168,21 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 ## Application boundaries
 
 - apps/web and apps/api contain the React and NestJS apps. Shared types and Prisma live under packages.
-- apps/mobile contains the original Flutter project. It still targets the old deployed API. The [v1 compatibility notes](docs/flutter-v1.md) describe what the new backend must support before cutover.
+- apps/mobile uses the [NestJS v1 endpoints](docs/flutter-v1.md) for staff login, rosters and scanning.
 - legacy/express-api preserves the MongoDB implementation. The workspace and Docker builds exclude it.
+
+## Eight-phase roadmap
+
+| Phase | Scope |
+| --- | --- |
+| 0 | TypeScript workspace, PostgreSQL, Docker and CI |
+| 1 | Google login, colleges, clubs, scoped roles and invitations |
+| 2 | Public discovery, publishing, Studio and bookmarks |
+| 3 | Registration, teams, waitlists and QR passes |
+| 4 | Flash registration, Redis, Kafka and live dashboards |
+| 5 | Event attendance, Flutter integration and reports |
+| 6 (proposed) | Test recovery, monitor failures and measure capacity under load |
+| 7 (proposed) | Launch a public demo with Kafka if free compute and a hard ₹0 spending cap are available |
 
 ## First release
 

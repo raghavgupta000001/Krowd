@@ -1,16 +1,37 @@
-# eigen
+# Eigen mobile
 
-A new Flutter project.
+The Flutter app lets staff view assigned events, check the roster and scan people in and out. Organizers can export a PDF roster. Students can show their account QR from the profile. Each team member checks in individually.
 
-## Getting Started
+## Run on an Android emulator
 
-This project is a starting point for a Flutter application.
+Use Flutter 3.44.0 as in CI. Start Docker Compose from the repository root and open an Android emulator with Google Play services.
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+docker compose up --build -d --wait
+cd apps/mobile
+flutter pub get
+flutter run
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Android debug builds use `http://10.0.2.2:3100/api/v1` to reach the development machine. Other debug targets default to `http://127.0.0.1:3100/api/v1`. On a physical phone, provide an HTTPS address reachable from the phone. Include the `/api/v1` suffix.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter run --dart-define=EIGEN_API_BASE=https://your-host.example/api/v1 \
+  --dart-define=GOOGLE_CLIENT_ID=your-web-client-id
+```
+
+Use the same Google web client ID as the API. Register the Android application ID and signing certificate with your Google project. For iOS, configure the native Google client and URL scheme. Allow camera access for scanning. Staff need an event assignment or an admin role covering the event.
+
+Profile and release builds require an explicit HTTPS API. Before distributing the Android app, replace the example application ID and development signing configuration. Verify Google login and camera scanning on a physical device. The repository does not provision a hosted backend.
+
+## Test without Google
+
+Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../README.md#try-phase-5-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
+
+```sh
+node tests/local-demo.cjs --test-mobile
+```
+
+The command starts a fresh demo, runs Flutter tests and removes the temporary schema on completion. These tests use simulated Google identities, test storage and real HTTP requests to NestJS. They exercise both kinds of roster, entry, exit, export permissions and session revocation. They do not exercise native Google sign-in or the physical camera.
+
+See the [v1 API contract](../../docs/flutter-v1.md) for scan retry behavior and status codes.

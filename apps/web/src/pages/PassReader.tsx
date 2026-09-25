@@ -163,11 +163,11 @@ export default function PassReader({ submit, busy }: { submit: Submit; busy: boo
                 open(true)
               }}
             >
-              <Camera size={17} />
+              <Camera className="mr-1.5" size={17} />
               Start camera
             </Button>
             <Button onClick={() => file.current?.click()} variant="outline">
-              <ImageUp size={17} />
+              <ImageUp className="mr-1.5" size={17} />
               Choose QR image
             </Button>
             <input
@@ -198,7 +198,7 @@ export default function PassReader({ submit, busy }: { submit: Submit; busy: boo
                 onChange={(e) => set(e.target.value)}
                 required
                 maxLength={40}
-                placeholder="Paste the code from My QR pass"
+                placeholder="Paste pass code"
               />
             </label>
             <Button>{direction === 'IN' ? 'Record entry' : 'Record exit'}</Button>
