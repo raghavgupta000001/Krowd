@@ -17,6 +17,9 @@ check /campuses '<div id="root">'
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me")" = 401 ]
 check /api/docs-json '"/api/v2/events/{id}/registration"'
 check /api/docs-json '"/api/v2/events/{id}/team"'
+check /api/docs-json '"/api/v2/events/{id}/attendance"'
+check /api/docs-json '"/api/v2/events/{id}/scan"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/attendance")" = 401 ]
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me/notices")" = 401 ]
 check /api/docs-json '"/api/v2/ready"'
 check /api/docs-json '"/api/v2/events/{id}/live"'

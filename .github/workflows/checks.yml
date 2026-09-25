@@ -23,22 +23,17 @@ jobs:
       - run: node tests/flash.cjs 40 24
       - run: docker compose up --build -d --wait --wait-timeout 120
       - run: ./tests/smoke.sh
-      - if: failure()
-        run: docker compose logs --tail=80
-      - if: always()
-        run: docker compose down
-  mobile:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/mobile
-    steps:
-      - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'
           cache: true
       - run: flutter pub get
+        working-directory: apps/mobile
       - run: flutter analyze
-      - run: flutter test
+        working-directory: apps/mobile
+      - name: Run Flutter tests against a fresh demo
+        run: node tests/local-demo.cjs --test-mobile
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down

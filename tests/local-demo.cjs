@@ -1,7 +1,8 @@
 // Interactive test harness. Intentionally outside the Docker build and production API.
 const { createRequire } = require('node:module')
 const { randomUUID } = require('node:crypto')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
+const { once } = require('node:events')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const root = path.resolve(__dirname, '..')
@@ -131,6 +132,16 @@ async function start() {
     return res.send(index)
   })
   await app.listen(5190, '127.0.0.1')
+  if (process.argv.includes('--test-mobile')) {
+    const test = spawn(
+      'flutter',
+      ['--no-version-check', 'test', '--no-pub', '--dart-define=EIGEN_API_BASE=http://' + host + '/api/v1'],
+      { cwd: path.join(root, 'apps/mobile'), stdio: 'inherit' },
+    )
+    const [status] = await once(test, 'exit')
+    process.exitCode = status ?? 1
+    return close()
+  }
   console.log('Isolated demo at http://' + host + '/demo')
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, close)
 }

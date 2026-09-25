@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Text(
-                'RESTRICTED ACCESS',
+                'EIGEN CHECK-IN',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 10),
               const Text(
-                'Sign in with your official college ID to continue.',
+                'Use the Google account linked to your event duties or student pass.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.grey, fontSize: 16),
               ),
