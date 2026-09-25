@@ -16,12 +16,23 @@ jobs:
       - run: corepack pnpm lint
       - run: corepack pnpm format:check
       - run: corepack pnpm build
-      - run: docker compose up -d --wait db
+      - run: docker compose up -d --wait db redis kafka
       - run: corepack pnpm test
         env:
           TEST_DATABASE_URL: postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen
+      - run: node tests/flash.cjs 40 24
       - run: docker compose up --build -d --wait --wait-timeout 120
       - run: ./tests/smoke.sh
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          cache: true
+      - run: flutter pub get
+        working-directory: apps/mobile
+      - run: flutter analyze
+        working-directory: apps/mobile
+      - name: Run Flutter tests against a fresh demo
+        run: node tests/local-demo.cjs --test-mobile
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()

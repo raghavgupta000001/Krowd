@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/event_model.dart';
 import '../services/event_service.dart';
+import '../services/api.dart';
 
 class QRScannerScreen extends StatefulWidget {
   final EventModel event;
   final String scanType; // Will be 'IN' or 'OUT'
 
-  const QRScannerScreen({super.key, required this.event, required this.scanType});
+  const QRScannerScreen({
+    super.key,
+    required this.event,
+    required this.scanType,
+  });
 
   @override
   State<QRScannerScreen> createState() => _QRScannerScreenState();
@@ -42,35 +47,40 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
     // 1. Show a loading dialog
     _showLoadingDialog();
 
-    // 2. Send the QR string to Rohit's Server
-    String resultMessage = await _eventService.submitScan(
+    String result;
+    bool success = false;
+    try {
+      result = await _eventService.submitScan(
         widget.event.id,
         code,
-        widget.scanType
-    );
-
-    // 3. Close the loading dialog
+        widget.scanType,
+      );
+      success = true;
+    } on ApiFailure catch (e) {
+      result = e.message;
+    } catch (_) {
+      result = 'Unable to confirm this scan. Refresh the roster.';
+    }
     if (!mounted) return;
     Navigator.pop(context);
-
-    // 4. Show the result to the volunteer
-    bool isSuccess = resultMessage.startsWith("SUCCESS");
-    await _showResultDialog(resultMessage, isSuccess);
-
-    // 5. Navigation logic
-    if (isSuccess) {
-      if (mounted) Navigator.pop(context); // Go back to dashboard on success
-    } else {
-      setState(() => _isProcessing = false);
-      controller.start(); // Resume the camera if they need to try again
+    await _showResultDialog(result, success);
+    if (!mounted) return;
+    if (success) {
+      Navigator.pop(context);
+      return;
     }
+    setState(() => _isProcessing = false);
+    await controller.start();
   }
 
   void _showLoadingDialog() {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator(color: Colors.white)),
+      builder: (context) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator(color: Colors.white)),
+      ),
     );
   }
 
@@ -85,14 +95,17 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
           size: 60,
         ),
         content: Text(
-          message.replaceAll("SUCCESS: ", "").replaceAll("ERROR: ", ""),
+          message,
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontSize: 18),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK', style: TextStyle(color: Colors.blueAccent, fontSize: 18)),
+            child: const Text(
+              'OK',
+              style: TextStyle(color: Colors.blueAccent, fontSize: 18),
+            ),
           ),
         ],
       ),
@@ -106,16 +119,18 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text('SCAN ${widget.scanType}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: widget.scanType == 'IN' ? Colors.green.shade900 : Colors.red.shade900,
+        title: Text(
+          'SCAN ${widget.scanType}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: widget.scanType == 'IN'
+            ? Colors.green.shade900
+            : Colors.red.shade900,
       ),
       body: Stack(
         children: [
           // 3. The new MobileScanner Widget
-          MobileScanner(
-            controller: controller,
-            onDetect: _onDetect,
-          ),
+          MobileScanner(controller: controller, onDetect: _onDetect),
 
           // 4. Custom UI Overlay (Since mobile_scanner doesn't have QrScannerOverlayShape)
           Center(
@@ -132,11 +147,12 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
 
           // 5. Dimmed background outside the scanning box (Optional, but looks pro)
           ColorFiltered(
-            colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.5), BlendMode.srcOut),
+            colorFilter: ColorFilter.mode(
+              Colors.black.withValues(alpha: 0.5),
+              BlendMode.srcOut,
+            ),
             child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.transparent,
-              ),
+              decoration: const BoxDecoration(color: Colors.transparent),
               child: Align(
                 alignment: Alignment.center,
                 child: Container(
@@ -158,9 +174,13 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
             child: Text(
               'Align the student\'s QR code within the frame',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          )
+          ),
         ],
       ),
     );

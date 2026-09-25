@@ -1,3 +1,4 @@
+import { Admission } from './admission'
 import {
   Body,
   ConflictException,
@@ -7,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
 import { randomUUID } from 'node:crypto'
@@ -29,6 +31,7 @@ export class Teams {
   constructor(private db: PrismaClient) {}
 
   @Post()
+  @UseInterceptors(Admission)
   change(
     @Current() { user }: Actor,
     @Param('id', ParseUUIDPipe) eventId: string,
@@ -57,10 +60,12 @@ export class Teams {
           })
           return { teamId: team.id }
         }
-        const team = await tx.team.findFirstOrThrow({
+        const team = await tx.team.findFirst({
           where: { eventId, invite: input.invite },
           include: { _count: { select: { members: true } } },
         })
+        if (!team)
+          throw new ConflictException('This invitation has expired. Ask the leader for a new link.')
         if (team._count.members >= event.maxTeamSize)
           throw new ConflictException('This team is full')
         await tx.registration.create({ data: { ...membership, teamId: team.id } })

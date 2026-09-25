@@ -15,5 +15,21 @@ check /api/v2/auth/config '"clientId"'
 check /api/v2/catalog '"items"'
 check /campuses '<div id="root">'
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me")" = 401 ]
+check /api/docs-json '"/api/v2/events/{id}/registration"'
+check /api/docs-json '"/api/v2/events/{id}/team"'
+check /api/docs-json '"/api/v2/events/{id}/attendance"'
+check /api/docs-json '"/api/v2/events/{id}/scan"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/attendance")" = 401 ]
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me/notices")" = 401 ]
 check /api/docs-json '"/api/v2/ready"'
-echo "Eigen web, proxy, API and migrated database are ready."
+check /api/docs-json '"/api/v2/events/{id}/live"'
+attempts=0
+until curl -fsS --max-time 3 "$web/api/v2/health/live" | grep -F '"live":true' >/dev/null; do
+  attempts=$((attempts + 1))
+  if [ "$attempts" -ge 30 ]; then
+    echo "Redis or Kafka failed to become ready" >&2
+    exit 1
+  fi
+  sleep 1
+done
+echo "Eigen web, proxy, API, database, Redis and Kafka are ready."

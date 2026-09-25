@@ -11,7 +11,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'TechKnow Scanner',
+      title: 'Eigen Check-in',
       debugShowCheckedModeBanner: false,
       // The sleek Black and White Theme
       theme: ThemeData(

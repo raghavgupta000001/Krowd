@@ -32,7 +32,9 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  const retryable = method !== 'GET' && /^\/events\/[^/]+\/(join|registration|team)$/.test(path)
+  const retryable =
+    method !== 'GET' &&
+    /^\/events\/[^/]+\/(join|registration|team|scan|attendance\/manual)$/.test(path)
   const headers = {
     ...(retryable ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
     'X-Eigen': 'web',
@@ -45,7 +47,21 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
       body: data instanceof FormData ? data : JSON.stringify(data),
     })
   // Reuse the original command key even if the first response was lost.
-  const send = () => (retryable ? sendOnce().catch(sendOnce) : sendOnce())
+  const send = async () => {
+    if (!retryable) return sendOnce()
+    let response = await sendOnce().catch(sendOnce)
+    const joining =
+      path.endsWith('/join') ||
+      (path.endsWith('/team') && (data as { action?: string })?.action === 'submit')
+    const limit = joining ? 12 : 2
+    for (let attempt = 0; attempt < limit && response.status === 429; attempt++) {
+      const delay = Number(response.headers.get('Retry-After'))
+      if (delay !== 1) break
+      await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 500))
+      response = await sendOnce()
+    }
+    return response
+  }
   let response = await send()
   if (response.status === 401 && path !== '/auth/google') {
     refreshing ??= fetch('/api/v2/auth/refresh', { method: 'POST', headers }).finally(() => {

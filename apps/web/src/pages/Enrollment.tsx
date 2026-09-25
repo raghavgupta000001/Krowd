@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { when, phase } from '@/lib/catalog'
+import { when, phase, seats } from '@/lib/catalog'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useResource, type Listing } from '@/lib/catalog'
@@ -105,53 +105,91 @@ function Members({ team, edit, change }: { team: Team; edit: boolean; change: Te
 }
 
 export default function Enrollment({
+  sync,
+  reload,
   event,
   open,
   change,
 }: {
+  sync: number
+  reload: () => void
   event: Listing
   open: boolean
   change: Change
 }) {
+  const [requesting, setRequesting] = useState(false)
   const [revision, refresh] = useState(0)
   const { hash, pathname } = useLocation()
   const navigate = useNavigate()
   const invite = new URLSearchParams(hash.slice(1)).get('invite')
   const path = '/events/' + event.id
-  const { data, error } = useResource<Registration>(path + '/registration?revision=' + revision)
+  const { data, error } = useResource<Registration>(
+    path + '/registration?revision=' + revision,
+    sync,
+  )
   if (!data)
     return error ? (
       <p role="alert">
         {error}{' '}
-        <button className="underline" onClick={() => refresh(revision + 1)}>
+        <button
+          className="underline"
+          onClick={() => {
+            reload()
+            refresh(revision + 1)
+          }}
+        >
           Retry
         </button>
       </p>
     ) : (
       <p>Checking registration…</p>
     )
-  const { state, remaining, team, waiting } = data
+  const { state, team } = data
+  const remaining = event.capacity === null ? null : event.capacity - event._count.registrations
+  const waiting = event._count.bookings
   const forming = state === 'FORMING'
   const queued =
     waiting > 0 || (remaining !== null && remaining < (team?.members.length ?? event.minTeamSize))
   const run = async (route: string, body?: unknown, method = 'POST') => {
+    setRequesting(true)
     const ok = await change(path + '/' + route, body, method)
+    setRequesting(false)
     if (ok && invite) navigate(pathname, { replace: true })
+    reload()
     refresh((n) => n + 1)
   }
   const act: TeamAction = (action, details) => run('team', { action, teamId: team?.id, ...details })
   const active = !['Archived', 'Cancelled', 'Completed'].includes(phase(event))
   return (
     <section className="stack border-t pt-4">
+      {requesting && (
+        <p role="status" className="font-semibold">
+          Processing your request… Keep this tab open.
+        </p>
+      )}
       <div className="flex justify-between flex-wrap gap-2">
-        <strong>{remaining === null ? 'Unlimited capacity' : remaining + ' seats left'}</strong>
-        <button className="underline" onClick={() => refresh(revision + 1)}>
+        <strong>{remaining === null ? 'Unlimited capacity' : seats(remaining) + ' left'}</strong>
+        <button
+          className="underline"
+          onClick={() => {
+            reload()
+            refresh(revision + 1)
+          }}
+        >
           Refresh status
         </button>
       </div>
       {open && waiting > 0 && (
         <p>
-          {waiting} {event.minTeamSize > 1 ? 'teams' : 'people'} waiting · First come, first served
+          {waiting}{' '}
+          {event.minTeamSize > 1
+            ? waiting === 1
+              ? 'team'
+              : 'teams'
+            : waiting === 1
+              ? 'person'
+              : 'people'}{' '}
+          waiting · First come, first served
         </p>
       )}
       {open &&
@@ -232,6 +270,10 @@ export default function Enrollment({
                   : 'Ready for check-in'}
             </strong>
             <p className="text-xs mt-1">Show this pass at the entrance. Keep it private.</p>
+            <details className="my-3 print:hidden">
+              <summary className="cursor-pointer">Show pass code</summary>
+              <code className="select-all break-all">{data.passId}</code>
+            </details>
             <button className="underline mt-2 print:hidden" onClick={() => window.print()}>
               Print pass
             </button>

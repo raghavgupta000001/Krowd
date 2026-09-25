@@ -1,3 +1,4 @@
+import { markChanged } from './outbox'
 import { BadRequestException, ConflictException } from '@nestjs/common'
 import { PrismaClient, type Prisma } from '@eigen/database'
 import { createHash } from 'node:crypto'
@@ -33,32 +34,47 @@ export function confirmedCount(tx: Database, eventId: string) {
 
 // Only call while holding this event's row lock. Do not skip a larger party at the head.
 export async function promote(tx: Database, event: Enrollment) {
-  let free =
-    event.capacity === null ? Infinity : event.capacity - (await confirmedCount(tx, event.id))
-  while (free > 0) {
-    const next = await tx.booking.findFirst({
-      where: { eventId: event.id, confirmed: false },
-      orderBy: { id: 'asc' },
-      include: { entries: { select: { userId: true } } },
-    })
-    if (!next || next.entries.length > free) return
-    await tx.booking.update({ where: { id: next.id }, data: { confirmed: true } })
-    await notify(
-      tx,
-      event.id,
-      next.entries.map((e) => e.userId),
-      'A seat opened up. Your registration is confirmed.',
+  const free =
+    event.capacity === null ? null : event.capacity - (await confirmedCount(tx, event.id))
+  if (free === 0) return
+  // Each booking needs at least one seat. Bound the candidate list before computing
+  // the running headcount, then confirm the entire fitting prefix in one statement.
+  await tx.$executeRaw`
+    WITH waiting AS (
+      SELECT id FROM "Booking"
+      WHERE "eventId"=${event.id}::uuid AND NOT confirmed
+      ORDER BY id LIMIT ${free}::bigint
+    ), queue AS (
+      SELECT w.id, SUM(COUNT(*)) OVER (ORDER BY w.id) AS seats
+      FROM waiting w JOIN "Registration" r ON r."bookingId"=w.id
+      GROUP BY w.id
+    ), promoted AS (
+      UPDATE "Booking" b SET confirmed=true FROM queue q
+      WHERE b.id=q.id AND (${free}::bigint IS NULL OR q.seats<=${free}::bigint)
+      RETURNING b.id
     )
-    free -= next.entries.length
-  }
+    INSERT INTO "RegistrationNotice" ("eventId","userId",message)
+    SELECT r."eventId",r."userId",'A seat opened up. Your registration is confirmed.'
+    FROM promoted p JOIN "Registration" r ON r."bookingId"=p.id
+  `
 }
 
 export async function allocate(tx: Database, event: Enrollment, users: string[], teamId?: string) {
   const eventId = event.id
-  const confirmed =
-    event.capacity === null ||
-    ((await confirmedCount(tx, eventId)) + users.length <= event.capacity &&
-      !(await tx.booking.findFirst({ where: { eventId, confirmed: false } })))
+  const waiting = () =>
+    tx.booking.findFirst({ where: { eventId, confirmed: false }, select: { id: true } })
+  let room =
+    event.capacity === null ? Infinity : event.capacity - (await confirmedCount(tx, eventId))
+  // Capacity may have changed while the registration window was temporarily closed.
+  if (room >= event.minTeamSize && (await waiting())) {
+    await promote(tx, event)
+    room = (await waiting())
+      ? 0
+      : event.capacity === null
+        ? Infinity
+        : event.capacity - (await confirmedCount(tx, eventId))
+  }
+  const confirmed = room >= users.length
   const booking = await tx.booking.create({ data: { eventId, confirmed } })
   if (teamId) {
     const result = await tx.registration.updateMany({
@@ -110,6 +126,7 @@ export async function command(
       })
       const result = await run(tx, event)
       if (key) await tx.registrationCommand.create({ data: { userId, key, fingerprint, result } })
+      await markChanged(tx, eventId)
       await tx.auditLog.create({ data: audit(userId, event.club.organizationId, action, eventId) })
       return result
     },

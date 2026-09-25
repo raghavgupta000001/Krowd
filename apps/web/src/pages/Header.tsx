@@ -7,12 +7,14 @@ export default function Header({
   profile,
   manage,
   studio,
+  checkIn,
   count,
   change,
 }: {
   profile?: Profile
   manage?: boolean
   studio?: boolean
+  checkIn?: boolean
   count: number
   change: Change
 }) {
@@ -40,6 +42,7 @@ export default function Header({
             <Ticket size={17} />
             My events
           </NavLink>
+          {checkIn && !studio && <NavLink to="/attendance">Check-in</NavLink>}
           {studio && <NavLink to="/studio">Studio</NavLink>}
         </nav>
         <div className="nav-action">
@@ -51,6 +54,7 @@ export default function Header({
                 className="menu"
                 onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
               >
+                {checkIn && <Link to="/attendance">Check-in</Link>}
                 <Link to="/profile">Profile</Link>
                 <Link to="/invites">Invitations ({count})</Link>
                 {manage && <Link to="/manage">Manage</Link>}
