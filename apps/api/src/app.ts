@@ -1,3 +1,4 @@
+import { Traffic } from './traffic'
 import { Reports } from './reports'
 import { Attendance } from './attendance'
 import { Streams } from './streams'
@@ -79,6 +80,7 @@ export async function createApp(
     {
       module: AppModule,
       providers: [
+        Traffic,
         SharedRedis,
         LiveUpdates,
         Admission,
@@ -91,6 +93,7 @@ export async function createApp(
     },
     { abortOnError: false, logger: quiet ? false : undefined },
   )
+  app.use(app.get(Traffic).observe)
   app.use(cookieParser())
   app.useGlobalFilters(new DatabaseErrors())
   app.use((req: Request, res: Response, next: NextFunction) => {

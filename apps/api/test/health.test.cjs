@@ -30,10 +30,27 @@ test('database failure affects readiness only and recovers without restarting', 
   t.after(() => app.close())
   await app.init()
   const client = request(app.getHttpServer())
-  await client.get('/api/v2/health').expect(200, { status: 'ok' })
+  const probe = await client
+    .get('/api/v2/health')
+    .set('X-Request-Id', 'caller')
+    .expect(200, { status: 'ok' })
+  assert.match(probe.headers['x-request-id'], /^[a-f0-9-]{36}$/)
   await client.get('/api/v2/ready').expect(503, { status: 'unavailable' })
   available = true
   await client.get('/api/v2/ready').expect(200, { status: 'ready' })
   const { body } = await client.get('/api/docs-json').expect(200)
   assert.ok(body.paths['/api/v2/ready'].get.responses['503'])
+})
+
+test('traffic counters separate throttling, failures and disconnects and expire idle minutes', () => {
+  const { Traffic } = require('../dist/traffic')
+  const traffic = new Traffic()
+  const now = 600000
+  traffic.record(429, 2, now)
+  traffic.record(503, 1000, now)
+  traffic.record(0, 4, now)
+  const first = traffic.snapshot(now).history.at(-1)
+  assert.deepEqual(first, { minute: 10, requests: 3, failures: 1, limited: 1, slow: 1, aborted: 1 })
+  assert.deepEqual(traffic.snapshot(now + 240000).history[0], first)
+  assert.ok(traffic.snapshot(now + 300000).history.every((row) => !row.requests))
 })

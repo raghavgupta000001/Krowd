@@ -1,0 +1,64 @@
+import { Injectable, Logger } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
+import type { NextFunction, Request, Response } from 'express'
+
+function bucket(minute: number) {
+  return { minute, requests: 0, failures: 0, limited: 0, slow: 0, aborted: 0 }
+}
+
+// Fixed storage per process regardless of how many students or events are active.
+@Injectable()
+export class Traffic {
+  private readonly logger = new Logger('Traffic')
+  private readonly minutes = Array.from({ length: 5 }, () => bucket(-1))
+  private active = 0
+
+  record(status: number, elapsed: number, now = Date.now()) {
+    const minute = Math.floor(now / 60000)
+    const index = minute % this.minutes.length
+    if (this.minutes[index]?.minute !== minute) this.minutes[index] = bucket(minute)
+    const current = this.minutes[index]!
+    current.requests++
+    if (status === 0) current.aborted++
+    if (status >= 500) current.failures++
+    if (status === 429) current.limited++
+    if (elapsed >= 1000) current.slow++
+  }
+
+  snapshot(now = Date.now()) {
+    const minute = Math.floor(now / 60000)
+    const history = this.minutes.map((_, i) => {
+      const time = minute - this.minutes.length + 1 + i
+      const value = this.minutes[time % this.minutes.length]
+      return value?.minute === time ? { ...value } : bucket(time)
+    })
+    return { active: this.active, history }
+  }
+
+  observe = (req: Request, res: Response, next: NextFunction) => {
+    const requestId = randomUUID()
+    res.setHeader('X-Request-Id', requestId)
+    const start = performance.now()
+    this.active++
+    res.once('close', () => {
+      this.active--
+      const status = res.writableFinished ? res.statusCode : 0
+      // Exclude infrastructure probes and long-lived event streams from latency measurements.
+      if (
+        ['/api/v2/health', '/api/v2/ready', '/api/v2/health/live', '/api/v2/operations'].includes(
+          req.path,
+        )
+      )
+        return
+      if (String(res.getHeader('Content-Type')).startsWith('text/event-stream')) return
+      const elapsed = Math.floor(performance.now() - start)
+      this.record(status, elapsed)
+      if (status >= 500 || elapsed >= 1000) {
+        // The matched route is a server-defined template. Never include the URL, cookies or payload.
+        const route = typeof req.route?.path === 'string' ? req.route.path : 'unmatched'
+        this.logger.warn(JSON.stringify({ requestId, method: req.method, route, status, elapsed }))
+      }
+    })
+    next()
+  }
+}
