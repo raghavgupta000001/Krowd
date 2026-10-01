@@ -100,6 +100,19 @@ test(
       .send({ name: 'Reset', color: '#101010' })
       .expect(403)
     await admin.get(org + '/' + a + '/management').expect(200)
+    await t.test('only the platform owner can inspect service counters', async () => {
+      await agent().get(v + '/operations').expect(401)
+      await admin.get(v + '/operations').expect(403)
+      await visitor.get(v + '/operations').expect(403)
+      const { body, headers } = await owner.get(v + '/operations').expect(200)
+      assert.equal(headers['cache-control'], 'no-store')
+      assert.equal(body.history.length, 5)
+      assert.ok(body.history.some((m) => m.requests > 0))
+      assert.equal(body.feed.enabled, false)
+      assert.equal(body.pending, 0)
+      assert.equal(body.oldestSeconds, 0)
+      assert.ok(!JSON.stringify(body).includes('@example.org'))
+    })
     const club = async (client, id) =>
       (
         await client
