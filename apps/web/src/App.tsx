@@ -1,3 +1,4 @@
+import Operations from './pages/Operations'
 import { Duties, Attendance } from './pages/Attendance'
 import Studio from './pages/Studio'
 import { Detail, Library, Campuses } from './pages/Directory'
@@ -177,6 +178,7 @@ function Portal() {
             <Routes>
               {checkIn && <Route path="/attendance" element={<Duties />} />}
               {checkIn && <Route path="/attendance/:id" element={<Attendance />} />}
+              {profile.superAdmin && <Route path="/operations" element={<Operations />} />}
               {studio && <Route path="/studio" element={<Studio change={change} />} />}
               {manage && (
                 <Route

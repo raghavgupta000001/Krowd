@@ -72,7 +72,11 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
   }
   if (response.status === 204) return undefined as T
   const result = await response.json()
-  if (!response.ok) throw new ApiError(result.message ?? 'Request failed', response.status)
+  if (!response.ok) {
+    const id = response.headers.get('X-Request-Id')
+    const reference = response.status >= 500 && id ? ' (request ' + id + ')' : ''
+    throw new ApiError((result.message ?? 'Request failed') + reference, response.status)
+  }
   return result
 }
 
