@@ -54,3 +54,41 @@ test('traffic counters separate throttling, failures and disconnects and expire 
   assert.deepEqual(traffic.snapshot(now + 240000).history[0], first)
   assert.ok(traffic.snapshot(now + 300000).history.every((row) => !row.requests))
 })
+
+test('shutdown refuses new work but lets an already started database request finish', async (t) => {
+  const { Traffic } = require('../dist/traffic')
+  const started = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const app = await createApp(
+    {
+      organization: {
+        findFirst() {
+          started.resolve()
+          return release.promise
+        },
+      },
+      async $disconnect() {},
+    },
+    readConfig({ DATABASE_URL: 'postgresql://localhost/eigen' }),
+    undefined,
+    true,
+  )
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const client = request(app.getHttpServer())
+  const running = client
+    .get('/api/v2/ready')
+    .expect(200)
+    .then(() => true)
+  await started.promise
+  const drain = app.get(Traffic).drain()
+  try {
+    await client.get('/api/v2/ready').expect('Retry-After', '2').expect(503)
+    await client.post('/api/v2/auth/google').expect(503)
+    await client.get('/api/v2/health').expect(200)
+    assert.equal(app.get(Traffic).snapshot().active, 1)
+  } finally {
+    release.resolve(null)
+    await Promise.all([running, drain])
+  }
+})

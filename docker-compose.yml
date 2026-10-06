@@ -57,8 +57,16 @@ services:
       retries: 6
   api:
     build: .
+    init: true
+    stop_grace_period: 30s
+    mem_limit: 768m
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
-      DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/eigen?connect_timeout=3
+      DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/eigen?connect_timeout=3&connection_limit=25&pool_timeout=5
       PORT: 3000
       REDIS_URL: redis://redis:6379
       KAFKA_BROKER: kafka:9092
