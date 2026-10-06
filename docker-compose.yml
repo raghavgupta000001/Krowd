@@ -66,10 +66,11 @@ services:
         max-size: "10m"
         max-file: "3"
     environment:
-      DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/eigen?connect_timeout=3&connection_limit=25&pool_timeout=5
+      DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/${EIGEN_DATABASE:-eigen}?connect_timeout=3&connection_limit=25&pool_timeout=5
       PORT: 3000
       REDIS_URL: redis://redis:6379
       KAFKA_BROKER: kafka:9092
+      LIVE_SCOPE: ${LIVE_SCOPE:-main}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com}
       SUPER_ADMIN_SUB: ${SUPER_ADMIN_SUB:-}
       JWT_SECRET: ${JWT_SECRET:-}
