@@ -7,3 +7,6 @@ coverage/
 .env.*
 !.env.example
 .pnpm-store/
+
+/backups/
+*.dump
