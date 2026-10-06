@@ -1,97 +1,18 @@
-// Loopback only. Run against the Compose services using a disposable schema and topic.
 const assert = require('node:assert/strict')
-const { randomUUID } = require('node:crypto')
-const { execFileSync } = require('node:child_process')
 const { setTimeout: pause } = require('node:timers/promises')
-const path = require('node:path')
-const api = require('node:module').createRequire(
-  path.resolve(__dirname, '../apps/api/package.json'),
-)
-const { PrismaClient } = api('@eigen/database')
-const { Kafka, logLevel } = api('kafkajs')
-const { createApp } = api('./dist/app')
-const { readConfig } = api('./dist/config')
-const { Sessions } = api('./dist/session')
+const { withEvent, waitFor } = require('./scenario.cjs')
 const count = Number(process.argv[2] || 120)
 const concurrency = Number(process.argv[3] || Math.min(48, count))
 assert.ok(Number.isInteger(count) && count >= 4 && count <= 10000)
 assert.ok(Number.isInteger(concurrency) && concurrency > 0 && concurrency <= Math.min(256, count))
 const capacity = Math.floor(count / 4)
-const scope = 'flash_' + randomUUID().replaceAll('-', '')
-const config = readConfig({
-  DATABASE_URL:
-    'postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen?connection_limit=25&schema=' + scope,
-  REDIS_URL: 'redis://127.0.0.1:56379',
-  KAFKA_BROKER: '127.0.0.1:59092',
-  LIVE_SCOPE: scope,
-})
-const db = new PrismaClient({ datasourceUrl: config.DATABASE_URL })
-let app, stream
 
-async function waitFor(check) {
-  for (let i = 0; i < 100; i++) {
-    if (await check()) return
-    await pause(200)
-  }
-  throw new Error('Timed out waiting for the live pipeline')
-}
-
-async function run() {
-  execFileSync('./node_modules/.bin/prisma', ['migrate', 'deploy'], {
-    cwd: path.resolve(__dirname, '../packages/database'),
-    env: { ...process.env, DATABASE_URL: config.DATABASE_URL },
-  })
-  app = await createApp(db, config, undefined, true)
-  await app.listen(0, '127.0.0.1')
-  const base = (await app.getUrl()) + '/api/v2'
+async function burst({ db, base, url, eventId, join }) {
   await waitFor(async () => (await (await fetch(base + '/health/live')).json()).live)
-  const event = await db.event.create({
-    data: {
-      title: 'Flash registration',
-      capacity,
-      published: true,
-      location: 'Lab',
-      startsAt: new Date(Date.now() + 3600000),
-      endsAt: new Date(Date.now() + 7200000),
-      club: {
-        create: {
-          name: 'Load test',
-          organization: { create: { name: 'Test college', slug: scope } },
-        },
-      },
-    },
-  })
-  const eventId = event.id
-  const url = base + '/events/' + eventId
-  // Prepare verified test sessions before timing. HTTP requests still go through the normal guard.
-  const sessions = app.get(Sessions)
-  const users = Array.from({ length: count }, (_, i) => ({
-    id: randomUUID(),
-    name: 'Student ' + i,
-    googleSub: 'student' + i,
-    email: i + '@example.test',
-  }))
-  await db.user.createMany({ data: users })
-  const records = users.map((u) => ({
-    id: randomUUID(),
-    userId: u.id,
-    expiresAt: new Date(Date.now() + 3600000),
-  }))
-  await db.session.createMany({ data: records })
-  const headers = records.map((s) => ({
-    'Idempotency-Key': randomUUID(),
-    Authorization: 'Bearer ' + sessions.mobileToken(s.id),
-  }))
-  const join = (i) =>
-    fetch(url + '/join', {
-      method: 'POST',
-      headers: headers[i],
-      signal: AbortSignal.timeout(20000),
-    })
   assert.equal((await fetch(base + '/studio/live')).status, 401)
   const result = await fetch(url + '/live', { signal: AbortSignal.timeout(300000) })
   assert.equal(result.status, 200)
-  stream = result.body.pipeThrough(new TextDecoderStream()).getReader()
+  const stream = result.body.pipeThrough(new TextDecoderStream()).getReader()
   let latest, received, streamError
   const listen = async () => {
     let pending = ''
@@ -187,30 +108,11 @@ async function run() {
   assert.ok(limited)
   assert.equal(await db.booking.count({ where: { eventId } }), count)
   assert.equal((await db.liveChange.findUniqueOrThrow({ where: { eventId } })).revision, count)
+  await stream.cancel()
   console.log(JSON.stringify(metrics))
 }
 
-async function cleanup() {
-  await stream?.cancel()
-  await app?.close()
-  await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + scope + '" CASCADE')
-  await db.$disconnect()
-  if (!app) return
-  const admin = new Kafka({
-    brokers: [config.KAFKA_BROKER],
-    logLevel: logLevel.NOTHING,
-    retry: { retries: 1 },
-  }).admin()
-  try {
-    await admin.connect()
-    await admin.deleteTopics({ topics: ['eigen.registrations.v1.' + scope] })
-  } finally {
-    await admin.disconnect()
-  }
-}
-run()
-  .finally(cleanup)
-  .catch((e) => {
-    console.error(e)
-    process.exitCode = 1
-  })
+withEvent({ count, capacity }, burst).catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
