@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
+import { setTimeout as pause } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 
@@ -12,6 +13,14 @@ export class Traffic {
   private readonly logger = new Logger('Traffic')
   private readonly minutes = Array.from({ length: 5 }, () => bucket(-1))
   private active = 0
+  private draining = false
+
+  async drain() {
+    this.draining = true
+    const deadline = performance.now() + 12000
+    while (this.active && performance.now() < deadline) await pause(50)
+    if (this.active) this.logger.warn('Request drain deadline reached')
+  }
 
   record(status: number, elapsed: number, now = Date.now()) {
     const minute = Math.floor(now / 60000)
@@ -38,6 +47,11 @@ export class Traffic {
   observe = (req: Request, res: Response, next: NextFunction) => {
     const requestId = randomUUID()
     res.setHeader('X-Request-Id', requestId)
+    if (this.draining && req.path !== '/api/v2/health') {
+      res.set({ Connection: 'close', 'Retry-After': '2', 'Cache-Control': 'no-store' })
+      res.status(503).json({ status: 'unavailable', message: 'Server restarting' })
+      return
+    }
     const start = performance.now()
     this.active++
     res.once('close', () => {
