@@ -101,7 +101,9 @@ test(
       .expect(403)
     await admin.get(org + '/' + a + '/management').expect(200)
     await t.test('only the platform owner can inspect service counters', async () => {
-      await agent().get(v + '/operations').expect(401)
+      await agent()
+        .get(v + '/operations')
+        .expect(401)
       await admin.get(v + '/operations').expect(403)
       await visitor.get(v + '/operations').expect(403)
       const { body, headers } = await owner.get(v + '/operations').expect(200)
@@ -244,6 +246,19 @@ test(
         .send({ action: 'publish' })
         .expect(201)
       assert.equal((await browse()).body.total, 1)
+      const find = async (q, overrides = {}) =>
+        (
+          await request(server)
+            .get(catalog)
+            .query({ q, campus: a, ...overrides })
+            .expect(200)
+        ).body
+      assert.equal((await find('concert rehear')).items[0].id, draft.id)
+      assert.equal((await find('alpha rehearsal')).items[0].id, draft.id)
+      assert.equal((await find('rehearsal', { campus: b })).total, 0)
+      assert.equal((await find('rehearsal', { page: 2 })).items.length, 0)
+      assert.equal((await find('hearsal')).items[0].id, draft.id)
+      assert.equal((await find('rehearsal & !music | nowhere')).total, 0)
       const publicView = (await request(server).get(url).expect(200)).body
       for (const field of ['registrations', 'staff', 'saves'])
         assert.equal(publicView[field], undefined)
