@@ -53,9 +53,57 @@ return 0
 
 const slots = 16
 
+type Lane = { active: number; waiting: Map<string, (ok: boolean) => void> }
+
+// Give older callers a turn before new arrivals compete for Redis leases.
+// A slot only grants permission to attempt a transaction. It never reserves a seat.
+export class LocalSlots {
+  private events = new Map<string, Lane>()
+  private pending = 0
+  constructor(
+    private limit = slots,
+    private timeout = 2500,
+  ) {}
+
+  async enter(id: string, user: string, response: Response) {
+    if (response.destroyed) return false
+    const lane = this.events.get(id) ?? {
+      active: 0,
+      waiting: new Map<string, (ok: boolean) => void>(),
+    }
+    if (lane.active < this.limit) {
+      lane.active++
+      this.events.set(id, lane)
+      return true
+    }
+    if (this.pending >= 256 || lane.waiting.size >= 48 || lane.waiting.has(user)) return false
+    return new Promise<boolean>((resolve) => {
+      const cancel = () => finish(false)
+      const timer = setTimeout(cancel, this.timeout)
+      const finish = (ok: boolean) => {
+        clearTimeout(timer)
+        response.off('close', cancel)
+        lane.waiting.delete(user)
+        this.pending--
+        resolve(ok)
+      }
+      this.pending++
+      lane.waiting.set(user, finish)
+      response.once('close', cancel)
+    })
+  }
+
+  release(id: string) {
+    const lane = this.events.get(id)!
+    const next = lane.waiting.values().next().value
+    if (next) next(true)
+    else if (--lane.active === 0) this.events.delete(id)
+  }
+}
+
 @Injectable()
 export class Admission implements NestInterceptor {
-  private local = new Map<string, number>()
+  private local = new LocalSlots()
   constructor(private redis: SharedRedis) {}
 
   async intercept(context: ExecutionContext, next: CallHandler) {
@@ -67,31 +115,34 @@ export class Admission implements NestInterceptor {
     const key = this.redis.prefix + '{' + id + '}:active'
     const lease = randomUUID()
     const client = this.redis.client
-    const token =
-      client?.status === 'ready'
-        ? await client
-            .eval(acquire, 2, key, key + ':' + req.actor.user.id, lease, slots)
-            .catch(() => null)
-        : null
-    const localCount = this.local.get(id) ?? 0
-    const retry = typeof token === 'number' ? token : localCount >= slots ? 1 : 0
-    if (retry) {
-      http.getResponse<Response>().setHeader('Retry-After', String(retry))
-      throw new HttpException('Registration is busy. Try again shortly.', 429)
+    const response = http.getResponse<Response>()
+    const busy = (seconds: number) => {
+      if (!response.destroyed) response.setHeader('Retry-After', String(seconds))
+      return new HttpException('Registration is busy. Try again shortly.', 429)
     }
-    if (token === null) this.local.set(id, localCount + 1)
-    return next.handle().pipe(
-      finalize(() => {
-        if (token !== null) {
-          void client?.zrem(key, lease).catch(() => {
-            /* An unreleased lease expires automatically. */
-          })
-        } else {
-          const remaining = (this.local.get(id) ?? 1) - 1
-          if (remaining) this.local.set(id, remaining)
-          else this.local.delete(id)
-        }
-      }),
-    )
+    const user = req.actor.user.id
+    if (!(await this.local.enter(id, user, response))) throw busy(1)
+    let leased = false
+    const release = () => {
+      if (leased)
+        void client?.zrem(key, lease).catch(() => {
+          // An unreleased lease expires automatically.
+        })
+      this.local.release(id)
+    }
+    try {
+      if (client?.status === 'ready') {
+        const retry = await client
+          .eval(acquire, 2, key, key + ':' + user, lease, slots)
+          .catch(() => null)
+        if (typeof retry === 'number' && retry > 0) throw busy(retry)
+        leased = retry === 0
+      }
+      if (response.destroyed) throw busy(1)
+      return next.handle().pipe(finalize(release))
+    } catch (error) {
+      release()
+      throw error
+    }
   }
 }
