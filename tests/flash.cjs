@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto')
 const assert = require('node:assert/strict')
 const { setTimeout: pause } = require('node:timers/promises')
 const { withEvent, waitFor } = require('./scenario.cjs')
@@ -7,7 +8,42 @@ assert.ok(Number.isInteger(count) && count >= 4 && count <= 10000)
 assert.ok(Number.isInteger(concurrency) && concurrency > 0 && concurrency <= Math.min(256, count))
 const capacity = Math.floor(count / 4)
 
-async function burst({ db, base, url, eventId, join }) {
+const scanners = Number(process.argv[4] || Math.min(8, capacity))
+assert.ok(Number.isInteger(scanners) && scanners >= 1 && scanners <= Math.min(32, capacity))
+
+async function measure(count, concurrency, action) {
+  const latencies = []
+  let next = 0
+  async function worker() {
+    while (next < count) {
+      const start = performance.now()
+      await action(next++)
+      latencies.push(performance.now() - start)
+    }
+  }
+  const start = performance.now()
+  const finished = await Promise.allSettled(Array.from({ length: concurrency }, worker))
+  const end = performance.now()
+  const failure = finished.find((r) => r.status === 'rejected')
+  if (failure) throw failure.reason
+  assert.equal(latencies.length, count)
+  latencies.sort((a, b) => a - b)
+  const percentile = (p) => Math.round(latencies[Math.ceil(p * count) - 1])
+  return {
+    end,
+    stats: {
+      count,
+      concurrency,
+      seconds: +((end - start) / 1000).toFixed(2),
+      perSecond: +((1000 * count) / (end - start)).toFixed(1),
+      p50ms: percentile(0.5),
+      p95ms: percentile(0.95),
+      p99ms: percentile(0.99),
+    },
+  }
+}
+
+async function burst({ db, base, url, eventId, join, owner }) {
   await waitFor(async () => (await (await fetch(base + '/health/live')).json()).live)
   assert.equal((await fetch(base + '/studio/live')).status, 401)
   const result = await fetch(url + '/live', { signal: AbortSignal.timeout(300000) })
@@ -38,37 +74,25 @@ async function burst({ db, base, url, eventId, join }) {
   void listen().catch((error) => {
     streamError = error
   })
-  let next = 0,
-    retries = 0,
-    confirmed = 0
-  const latencies = []
-  const worker = async () => {
-    while (next < count) {
-      const i = next++,
-        begin = performance.now()
-      for (let attempt = 0; ; attempt++) {
-        const res = await join(i)
-        const data = await res.json()
-        if (res.status === 429 && attempt < 12) {
-          const seconds = Number(res.headers.get('Retry-After'))
-          assert.equal(seconds, 1)
-          retries++
-          await pause(seconds * 1000 + Math.random() * 500)
-          continue
-        }
-        assert.equal(res.status, 201, JSON.stringify(data))
-        if (data.state === 'CONFIRMED') confirmed++
-        else assert.equal(data.state, 'WAITLISTED')
-        latencies.push(performance.now() - begin)
-        break
+  let confirmed = 0,
+    retries = 0
+  const { stats, end } = await measure(count, concurrency, async (i) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await join(i)
+      const data = await res.json()
+      if (res.status === 429 && attempt < 12) {
+        const seconds = Number(res.headers.get('Retry-After'))
+        assert.equal(seconds, 1)
+        retries++
+        await pause(seconds * 1000 + Math.random() * 500)
+        continue
       }
+      assert.equal(res.status, 201, JSON.stringify(data))
+      if (data.state === 'CONFIRMED') confirmed++
+      else assert.equal(data.state, 'WAITLISTED')
+      break
     }
-  }
-  const start = performance.now()
-  const finished = await Promise.allSettled(Array.from({ length: concurrency }, worker))
-  const end = performance.now()
-  const failure = finished.find((r) => r.status === 'rejected')
-  if (failure) throw failure.reason
+  })
   assert.equal(confirmed, capacity)
   assert.equal(await db.registration.count({ where: { eventId } }), count)
   assert.equal(
@@ -81,17 +105,11 @@ async function burst({ db, base, url, eventId, join }) {
   })
   assert.equal(latest.confirmed, capacity)
   assert.equal(latest.waiting, count - capacity)
-  latencies.sort((a, b) => a - b)
-  const percentile = (p) => Math.round(latencies[Math.ceil(p * count) - 1])
   const metrics = {
-    count,
-    concurrency,
+    ...stats,
     confirmed,
     waitlisted: latest.waiting,
     retries,
-    seconds: +((end - start) / 1000).toFixed(2),
-    p50ms: percentile(0.5),
-    p95ms: percentile(0.95),
     finalUpdateMs: Math.max(0, Math.round(received - end)),
   }
   // Replays must neither duplicate a booking nor allow an unlimited burst from one account.
@@ -108,8 +126,45 @@ async function burst({ db, base, url, eventId, join }) {
   assert.ok(limited)
   assert.equal(await db.booking.count({ where: { eventId } }), count)
   assert.equal((await db.liveChange.findUniqueOrThrow({ where: { eventId } })).revision, count)
+  const passes = await db.registration.findMany({
+    where: { eventId, booking: { confirmed: true } },
+    select: { passId: true },
+  })
+  const scans = await measure(capacity, scanners, async (i) => {
+    // Alternate v1 mobile and v2 web clients on the same confirmed roster.
+    const endpoint = i % 2 ? url.replace('/api/v2/', '/api/v1/') : url
+    const res = await fetch(endpoint + '/scan', {
+      method: 'POST',
+      headers: { ...owner, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+      body: JSON.stringify({ qrCodeIdentifier: passes[i].passId, scanType: 'IN' }),
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).direction, 'IN')
+  })
+  await waitFor(() => {
+    if (streamError) throw streamError
+    return latest?.revision === count + capacity
+  })
+  assert.equal(await db.attendanceScan.count({ where: { eventId } }), capacity)
+  const roster = await fetch(url + '/attendance', { headers: owner })
+  assert.equal(roster.status, 200)
+  assert.deepEqual((await roster.json()).counts, { REGISTERED: 0, IN: capacity, OUT: 0 })
   await stream.cancel()
-  console.log(JSON.stringify(metrics))
+  const report = {
+    ...metrics,
+    checkIn: { ...scans.stats, finalUpdateMs: Math.max(0, Math.round(received - scans.end)) },
+  }
+  console.log(JSON.stringify(report))
+  for (const [name, actual] of Object.entries({
+    JOIN_P95_MS: stats.p95ms,
+    SCAN_P95_MS: scans.stats.p95ms,
+    UPDATE_MS: Math.max(report.finalUpdateMs, report.checkIn.finalUpdateMs),
+  })) {
+    const limit = process.env[name]
+    if (limit !== undefined)
+      assert.ok(actual <= Number(limit), name + ' exceeded: ' + actual + ' > ' + limit)
+  }
 }
 
 withEvent({ count, capacity }, burst).catch((e) => {
