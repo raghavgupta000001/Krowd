@@ -1,6 +1,6 @@
 # Eigen
 
-Eigen is a multi-college event platform built with React, Flutter, NestJS, PostgreSQL, Redis and Kafka. Students can discover public events across colleges, register alone or with a team and receive a personal QR pass. Phase 5 adds live attendance, check-in on web and mobile, and attendance reports.
+Eigen is a multi-college event platform built with React, Flutter, NestJS, PostgreSQL, Redis and Kafka. Students can discover public events across colleges, register alone or with a team and receive a personal QR pass. Staff can check participants in on web and mobile. Phase 6 adds an owner dashboard, backup and recovery tools, and load tests for registration and check-in.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ The stack runs migrations on startup and uses local-only credentials. Browsing t
 
 Use `docker compose logs api` to diagnose startup and `docker compose down` to stop the stack. PostgreSQL data stays in a named volume. Host ports are 5180 (web), 3100 (API), 55432 (database), 56379 (Redis) and 59092 (Kafka). The Kafka data volume survives restarts. Redis holds temporary data.
 
-## Try Phase 5 without Google
+## Try Phase 6 without Google
 
 Run the interactive test harness with Node 24 from the repository root. It uses a separate temporary schema in the local Compose database and the compiled web and API packages.
 
@@ -34,6 +34,10 @@ node tests/local-demo.cjs
 Open [the test account chooser](http://127.0.0.1:5190/demo). Use the numeric loopback address for this harness and localhost for the regular app to keep browser cookies separate. Try the platform owner, club admin and student. The banner switches accounts. To test invitations, send one to student@example.test, then switch to Student and open Invitations.
 
 Use separate browser profiles or a regular and private window. Tabs in the same profile share an account.
+
+### Monitor the platform
+
+Choose **Platform owner**, open the account menu and select **Operations**. Keep the page visible while using a second browser profile to register or check someone in. Traffic, service status and delayed updates refresh every 15 seconds. See the [operations guide](docs/operations.md) for failure diagnosis, backup, restore and cutover instructions.
 
 ### Check someone in
 
@@ -160,7 +164,9 @@ corepack pnpm lint
 corepack pnpm format:check
 corepack pnpm build
 TEST_DATABASE_URL=postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen corepack pnpm test
-node tests/flash.cjs 120 48
+node tests/recovery.cjs
+./tests/restore.sh
+node tests/flash.cjs 120 48 8
 ```
 
 The tests exercise the compiled API. The integration test runs migrations in a disposable schema and injects a simulated Google verifier into the test process. It skips when TEST_DATABASE_URL is absent. Use a development database only. CI also starts the full stack and runs the smoke checks through the web proxy.
@@ -181,9 +187,9 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 | 3 | Registration, teams, waitlists and QR passes |
 | 4 | Flash registration, Redis, Kafka and live dashboards |
 | 5 | Event attendance, Flutter integration and reports |
-| 6 (proposed) | Test recovery, monitor failures and measure capacity under load |
+| 6 | [Operations and recovery](docs/operations.md), graceful shutdown and [load measurements](docs/flash.md#reproduce-the-load-test) |
 | 7 (proposed) | Launch a public demo with Kafka if free compute and a hard ₹0 spending cap are available |
 
 ## First release
 
-Before a public launch, configure protected service endpoints, set resource limits, test recovery and repeat the load test on the target hardware. Keep AI, ML and Kubernetes outside the first release.
+Before a public launch, configure protected service endpoints, choose limits for the target hardware, set up off-host backups and repeat the recovery and load tests there. Keep AI, ML and Kubernetes outside the first release.
