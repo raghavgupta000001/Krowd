@@ -188,7 +188,7 @@ test(
     assert.deepEqual((await Promise.all([scan(), scan()])).map((r) => r.status).sort(), [200, 400])
     const list = await volunteer.get(roster + '/attendees').expect(200)
     assert.equal(list.body.data.data[0].user.name, 'Guest')
-    await t.test('public discovery, private drafts and registration windows', async () => {
+    await t.test('public discovery, private drafts and registration windows', async (subtest) => {
       const catalog = v + '/catalog'
       const createPath = v + '/clubs/' + ca + '/events'
       const poster = await require('sharp')({
@@ -221,6 +221,23 @@ test(
           .expect(201)
       ).body
       const url = v + '/events/' + draft.id
+      const ask = async (question, extra = {}) =>
+        (
+          await agent()
+            .post(v + '/assistant')
+            .send({ question, ...extra })
+            .expect(200)
+        ).body
+      const scoped = { eventId: draft.id }
+      assert.deepEqual((await ask('Where is this event?', scoped)).sources, [])
+      await agent()
+        .post(v + '/assistant')
+        .send({ question: 'a'.repeat(241) })
+        .expect(400)
+      await agent()
+        .post(v + '/assistant')
+        .send({ question: 'When?', url: 'bogus' })
+        .expect(400)
       const browse = () =>
         request(server)
           .get(catalog)
@@ -259,6 +276,34 @@ test(
       assert.equal((await find('rehearsal', { page: 2 })).items.length, 0)
       assert.equal((await find('hearsal')).items[0].id, draft.id)
       assert.equal((await find('rehearsal & !music | nowhere')).total, 0)
+      await subtest.test(
+        'answers cite only current public events and respect filters',
+        async () => {
+          const answer = await ask('Where is the rehearsal?', { campus: a })
+          assert.equal(answer.mode, 'catalog')
+          assert.equal(answer.sources.length, 1)
+          const source = answer.sources[0]
+          assert.deepEqual(Object.keys(source).sort(), [
+            'campus',
+            'facts',
+            'id',
+            'startsAt',
+            'title',
+          ])
+          assert.equal(source.id, draft.id)
+          assert.ok(source.facts[0].includes(body.location))
+          assert.match(source.facts[1], /Registration opens/)
+          for (const filter of [
+            { campus: b },
+            { category: 'Sports' },
+            { until: new Date().toISOString() },
+          ])
+            assert.deepEqual((await ask('Show rehearsal', filter)).sources, [])
+          assert.deepEqual((await ask('Attendee emails', scoped)).sources, [])
+          assert.deepEqual((await ask('Show rehearsal events for pairs')).sources, [])
+          assert.deepEqual((await ask('Rehearsal events open now')).sources, [])
+        },
+      )
       const publicView = (await request(server).get(url).expect(200)).body
       for (const field of ['registrations', 'staff', 'saves'])
         assert.equal(publicView[field], undefined)
@@ -289,6 +334,7 @@ test(
         .expect(201)
       assert.equal((await browse()).body.total, 0)
       await visitor.post(url + '/join').expect(404)
+      assert.deepEqual((await ask('Tell me about the rehearsal', scoped)).sources, [])
     })
 
     await require('./registration.cjs')(t, { staff, visitor, login, ca, details, user, db })

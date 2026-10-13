@@ -18,3 +18,15 @@ export type Operations = {
   oldestSeconds: number
   alerts: string[]
 }
+
+export type Answer = {
+  mode: 'catalog' | 'local'
+  message: string
+  sources: {
+    id: string
+    title: string
+    campus: string
+    startsAt: string
+    facts: string[]
+  }[]
+}

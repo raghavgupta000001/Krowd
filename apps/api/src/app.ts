@@ -1,3 +1,4 @@
+import { Assistant } from './assistant'
 import { OperationsController } from './operations'
 import { Traffic } from './traffic'
 import { Reports } from './reports'
@@ -57,6 +58,7 @@ class HealthController {
 
 @Module({
   controllers: [
+    Assistant,
     OperationsController,
     Reports,
     Attendance,
