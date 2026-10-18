@@ -10,6 +10,7 @@ const environment = z.object({
   JWT_SECRET: z.string().min(32).optional(),
   SUPER_ADMIN_SUB: z.string().min(1).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  OLLAMA_ORIGIN: z.enum(['http://127.0.0.1:11434', 'http://host.docker.internal:11434']).optional(),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   KAFKA_BROKER: z
     .string()
@@ -25,6 +26,7 @@ const environment = z.object({
 export function readConfig(env: NodeJS.ProcessEnv) {
   const parsed = environment.safeParse({
     ...env,
+    OLLAMA_ORIGIN: env.OLLAMA_ORIGIN || undefined,
     SUPER_ADMIN_SUB: env.SUPER_ADMIN_SUB || undefined,
     JWT_SECRET: env.JWT_SECRET || undefined,
   })

@@ -106,6 +106,7 @@ async function start() {
     db,
     readConfig({
       DATABASE_URL: database,
+      OLLAMA_ORIGIN: process.env.OLLAMA_ORIGIN,
       SUPER_ADMIN_SUB: 'owner',
       LIVE_SCOPE: 'demo',
       REDIS_URL: 'redis://127.0.0.1:56379',

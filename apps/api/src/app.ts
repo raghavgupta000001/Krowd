@@ -1,3 +1,4 @@
+import { LocalAssistant } from './local-assistant'
 import { Assistant } from './assistant'
 import { OperationsController } from './operations'
 import { Traffic } from './traffic'
@@ -84,6 +85,7 @@ export async function createApp(
     {
       module: AppModule,
       providers: [
+        LocalAssistant,
         Traffic,
         SharedRedis,
         LiveUpdates,

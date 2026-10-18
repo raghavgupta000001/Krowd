@@ -56,6 +56,8 @@ services:
       timeout: 10s
       retries: 6
   api:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build: .
     init: true
     stop_grace_period: 30s
@@ -71,6 +73,7 @@ services:
       REDIS_URL: redis://redis:6379
       KAFKA_BROKER: kafka:9092
       LIVE_SCOPE: ${LIVE_SCOPE:-main}
+      OLLAMA_ORIGIN: ${OLLAMA_ORIGIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com}
       SUPER_ADMIN_SUB: ${SUPER_ADMIN_SUB:-}
       JWT_SECRET: ${JWT_SECRET:-}
