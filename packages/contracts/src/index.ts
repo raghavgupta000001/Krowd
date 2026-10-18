@@ -20,6 +20,7 @@ export type Operations = {
 }
 
 export type Answer = {
+  canRefine?: boolean
   mode: 'catalog' | 'local'
   message: string
   sources: {

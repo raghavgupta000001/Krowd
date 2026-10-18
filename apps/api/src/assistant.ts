@@ -4,10 +4,12 @@ import type { Answer } from '@eigen/contracts'
 import { z } from 'zod'
 import { categories, discoverable } from './event-input'
 import { parse } from './input'
+import { LocalAssistant } from './local-assistant'
 import { interpret } from './questions'
 import { rankedEvents } from './search'
 
 const input = z.strictObject({
+  useModel: z.boolean().default(false),
   question: z.string().trim().min(2).max(240),
   eventId: z.uuid().optional(),
   campus: z.uuid().optional(),
@@ -91,45 +93,77 @@ const empty = (message: string): Answer => ({ mode: 'catalog', message, sources:
 
 @Controller('api/v2/assistant')
 export class Assistant {
-  constructor(private db: PrismaClient) {}
+  constructor(
+    private db: PrismaClient,
+    private model: LocalAssistant,
+  ) {}
 
   @Post()
   @HttpCode(200)
   async ask(@Body() body: unknown): Promise<Answer> {
-    const { question, offset, ...scope } = parse(input, body)
+    const { question, offset, useModel, ...scope } = parse(input, body)
     const intent = interpret(question, scope, offset)
     if (intent.refusal !== undefined) return empty(intent.refusal)
-    const candidates = await this.db.$transaction(
-      async (tx) => {
-        const { ids } = await rankedEvents(tx, intent.text, intent.filters, 5)
-        if (!ids.length) return []
-        const events = await tx.event.findMany({
-          where: { id: { in: ids }, ...discoverable, endsAt: { gt: new Date() } },
-          select: fields,
-        })
-        return events.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      },
-      { isolationLevel: 'RepeatableRead' },
-    )
+    const retrieve = () =>
+      this.db.$transaction(
+        async (tx) => {
+          const { ids } = await rankedEvents(tx, intent.text, intent.filters, 3)
+          if (!ids.length) return []
+          const events = await tx.event.findMany({
+            where: { id: { in: ids }, ...discoverable, endsAt: { gt: new Date() } },
+            select: fields,
+          })
+          return events.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+        },
+        { isolationLevel: 'RepeatableRead' },
+      )
+    const candidates = await retrieve()
     if (!candidates.length)
       return empty('No matching public events right now. Try a different topic or date.')
-    const sources = candidates.slice(0, 3).map((event) => {
+    // Model inference never holds a database transaction or receives internal IDs.
+    const picks = useModel
+      ? await this.model.compose(
+          question,
+          candidates.map((event) => ({
+            title: event.title,
+            campus: event.club.organization.name,
+            facts: evidence(event, offset, Date.now()),
+          })),
+        )
+      : undefined
+    const selected =
+      picks ??
+      candidates.slice(0, 3).map((_, i) => ({
+        source: i + 1,
+        lead: intent.focus,
+        detail: intent.focus === 'registration' ? ('team' as const) : ('registration' as const),
+      }))
+    // A host may close the event or a last seat may sell while the model is running.
+    const current = useModel && this.model.enabled ? await retrieve() : candidates
+    const sources: Answer['sources'] = []
+    for (const pick of selected) {
+      const event = current.find((e) => e.id === candidates[pick.source - 1]?.id)
+      if (!event) continue
       const facts = evidence(event, offset, Date.now())
-      return {
+      const lead = intent.focus === 'overview' ? pick.lead : intent.focus
+      const detail =
+        pick.detail !== lead ? pick.detail : lead === 'registration' ? 'team' : 'registration'
+      sources.push({
         id: event.id,
         title: event.title,
         campus: event.club.organization.name,
         startsAt: event.startsAt.toISOString(),
-        facts: [
-          facts[intent.focus],
-          intent.focus === 'registration' ? facts.team : facts.registration,
-        ],
-      }
-    })
+        facts: [facts[lead], facts[detail]],
+      })
+    }
+    if (!sources.length)
+      return empty('These listings changed while I was checking. Please ask again.')
     return {
-      mode: 'catalog',
-      message:
-        sources.length === 1
+      canRefine: this.model.enabled,
+      mode: picks ? 'local' : 'catalog',
+      message: picks
+        ? 'Here’s my pick from the public listings.'
+        : sources.length === 1
           ? 'Here’s what the event listing says.'
           : 'Here are some matching events.',
       sources,
