@@ -743,3 +743,12 @@
     display: none;
   }
 }
+.ask-preference {
+  flex: 1 1 320px;
+  min-width: 0;
+  font-size: 13px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+}
