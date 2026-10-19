@@ -1,3 +1,4 @@
+import AskEigen from './AskEigen'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -223,6 +224,7 @@ export default function Events({ reader }: { reader: Reader }) {
       filters.set('until', from.toISOString())
     }
   }
+  const scope = Object.fromEntries([...filters].filter(([name]) => name !== 'page' && name !== 'q'))
   const { data, error } = useResource<Results>('/catalog?' + filters.toString())
   const page = Number(params.get('page') ?? 1)
   const clear = () => {
@@ -297,6 +299,7 @@ export default function Events({ reader }: { reader: Reader }) {
             <button onClick={clear}>Reset</button>
           </div>
         )}
+        <AskEigen key={JSON.stringify([scope, query])} scope={scope} initial={query} />
         {error ? (
           <p role="alert">{error}</p>
         ) : !data ? (
