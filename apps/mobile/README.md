@@ -26,7 +26,7 @@ Profile and release builds require an explicit HTTPS API. Before distributing th
 
 ## Test without Google
 
-Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../README.md#try-phase-6-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
+Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../README.md#try-eigen-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
 
 ```sh
 node tests/local-demo.cjs --test-mobile
