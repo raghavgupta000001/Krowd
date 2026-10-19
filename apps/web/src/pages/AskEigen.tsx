@@ -6,9 +6,13 @@ import { api, message } from '@/lib/api'
 import { when } from '@/lib/catalog'
 
 type Scope = { eventId?: string; campus?: string; category?: string; from?: string; until?: string }
-const questions = ['Tech events for pairs', 'What’s open now?', 'Find a concert']
+const suggestions = ['Tech events for pairs', 'What’s open now?', 'Find a concert']
 
 export default function AskEigen({ scope, initial = '' }: { scope: Scope; initial?: string }) {
+  const questions = scope.eventId
+    ? ['Where is it?', 'Can I join alone?', 'How many seats are left?', 'When does it start?']
+    : suggestions
+  const [preference, prefer] = useState('')
   const [question, setQuestion] = useState(initial)
   const [result, setResult] = useState<Answer>()
   const [state, setState] = useState<'search' | 'model'>()
@@ -18,6 +22,7 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
   function change(text: string) {
     sequence.current++
     setQuestion(text)
+    prefer('')
     setResult(undefined)
     setState(undefined)
     fail('')
@@ -35,6 +40,7 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
         question: text.trim(),
         offset: -new Date().getTimezoneOffset(),
         useModel,
+        preference: useModel ? preference.trim() || undefined : undefined,
       })
       if (id !== sequence.current) return
       setResult(next)
@@ -52,7 +58,9 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
           <Sparkles size={18} />
         </span>
         <strong>Ask Eigen</strong>
-        <span className="ask-hint">Find events by interest, date or team size</span>
+        <span className="ask-hint">
+          {scope.eventId ? 'Ask about this event' : 'Find events by interest, date or team size'}
+        </span>
         <ChevronDown size={18} className="ml-auto shrink-0" />
       </summary>
       <div className="stack px-4 pb-5 sm:px-5">
@@ -67,7 +75,9 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
             value={question}
             onChange={(e) => change(e.target.value)}
             aria-label="Ask about public events"
-            placeholder="What can I join this weekend?"
+            placeholder={
+              scope.eventId ? 'When does registration close?' : 'What can I join this weekend?'
+            }
             required
             minLength={2}
             maxLength={240}
@@ -88,7 +98,7 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
             </button>
           ))}
         </div>
-        {!!Object.keys(scope).length && (
+        {!scope.eventId && !!Object.keys(scope).length && (
           <p className="text-sm">Using your selected catalog filters.</p>
         )}
         {error && <p role="alert">{error}</p>}
@@ -130,8 +140,18 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
               {fallback && (
                 <p>Local AI is busy or unavailable. Showing the latest catalog matches.</p>
               )}
-              {result.canRefine && result.mode === 'catalog' && (
-                <div>
+              {!scope.eventId && result.canRefine && result.mode === 'catalog' && (
+                <div className="flex flex-wrap gap-3 items-center">
+                  <input
+                    className="ask-preference"
+                    type="text"
+                    maxLength={100}
+                    value={preference}
+                    onChange={(e) => prefer(e.target.value)}
+                    disabled={!!state}
+                    aria-label="Preference for local AI"
+                    placeholder="Optional preference, e.g. I like building apps"
+                  />
                   <button
                     className="ask-chip inline-flex items-center gap-2"
                     disabled={!!state}
@@ -145,8 +165,8 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
           )}
         </div>
         <p className="ask-meta">
-          Only public listings are searched. Keep personal details out of questions. Confirm
-          availability on the event page.
+          Answers use public listings. Keep personal details out of questions. Availability can
+          change.
         </p>
       </div>
     </details>

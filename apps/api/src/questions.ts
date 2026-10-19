@@ -4,8 +4,8 @@ const filler = new Set(
   (
     'a about activities activity all am an and any are around as at be best by campus can college could do does event events ' +
     'find for from give happening have i in is it join like list looking me my of on or please recommend show some suggest tell ' +
-    'that the there these this those to upcoming want what whats which with would you your ' +
-    'where when how many venue location time date start starts end ends schedule held will take place ' +
+    'that the there these this those to upcoming attend need go friend someone live learn try something participate taking part should pick want what whats which with would you your ' +
+    'where when how many venue location time date start starts end ends close schedule held will take place ' +
     'organizer host hosts hosting who runs registration register registrations sign up signup open closes deadline ' +
     'seat seats available left remaining still waitlist now today tomorrow weekend team teams size people members students ' +
     'person players solo alone individual individually pair pairs two duo duos group groups'
@@ -13,7 +13,14 @@ const filler = new Set(
 )
 
 export function interpret(question: string, scope: Scope, offset: number, now = Date.now()) {
-  const q = question.toLowerCase().replace(/['’]s\b/g, '')
+  const numbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  const q = question
+    .toLowerCase()
+    .replace(
+      /\b((?:team|group)s? of )(one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
+      (_, prefix: string, word: string) => prefix + (numbers.indexOf(word) + 1),
+    )
+    .replace(/['’]s\b/g, '')
   if (
     /\b(passwords?|emails?|phone|roster|attendees?|participants?|private|tokens?|passes|qr|bookings?|my registration|my status|ignore|instructions?|system prompt)\b/.test(
       q,
@@ -33,7 +40,7 @@ export function interpret(question: string, scope: Scope, offset: number, now = 
     q.match(/\b(?:teams?|groups?) of (\d+)\b/) ??
     q.match(/\b(\d+)[ -](?:members?|people|players?|students?|person)\b/)
   if (number) filters.size = Number(number[1])
-  else if (/\b(pair|pairs|two|duo|duos)\b/.test(q)) filters.size = 2
+  else if (/\b(pair|pairs|two|duo|duos|with (?:a |my )?friend)\b/.test(q)) filters.size = 2
   else if (/\b(solo|alone|individual|individually)\b/.test(q)) filters.size = 1
   else if (!scope.eventId && /\b(teams|groups|team events?|group events?)\b/.test(q))
     filters.teams = true
@@ -66,9 +73,9 @@ export function interpret(question: string, scope: Scope, offset: number, now = 
   const terms = (q.match(/[\p{L}\p{N}]+/gu) ?? []).filter(
     (word) => !filler.has(word) && word !== number?.[1],
   )
-  const focus = /\b(regist\w*|open|deadline|closes|seats?|waitlist|available|sign up)\b/.test(q)
+  const focus = /\b(regist\w*|open|deadline|closes?|seats?|waitlist|available|sign up)\b/.test(q)
     ? 'registration'
-    : /\b(teams?|groups?|members?|solo|alone|pairs?|duos?|people)\b/.test(q)
+    : /\b(teams?|groups?|members?|solo|alone|pairs?|duos?|people|friend)\b/.test(q)
       ? 'team'
       : /\b(where|venue|location)\b/.test(q)
         ? 'venue'

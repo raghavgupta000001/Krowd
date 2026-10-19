@@ -9,6 +9,7 @@ import { interpret } from './questions'
 import { rankedEvents } from './search'
 
 const input = z.strictObject({
+  preference: z.string().trim().max(100).optional(),
   useModel: z.boolean().default(false),
   question: z.string().trim().min(2).max(240),
   eventId: z.uuid().optional(),
@@ -101,7 +102,7 @@ export class Assistant {
   @Post()
   @HttpCode(200)
   async ask(@Body() body: unknown): Promise<Answer> {
-    const { question, offset, useModel, ...scope } = parse(input, body)
+    const { question, offset, useModel, preference, ...scope } = parse(input, body)
     const intent = interpret(question, scope, offset)
     if (intent.refusal !== undefined) return empty(intent.refusal)
     const retrieve = () =>
@@ -123,7 +124,7 @@ export class Assistant {
     // Model inference never holds a database transaction or receives internal IDs.
     const picks = useModel
       ? await this.model.compose(
-          question,
+          preference ? question + ' I prefer ' + preference : question,
           candidates.map((event) => ({
             title: event.title,
             campus: event.club.organization.name,
