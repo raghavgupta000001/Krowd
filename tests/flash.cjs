@@ -1,97 +1,54 @@
-// Loopback only. Run against the Compose services using a disposable schema and topic.
-const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
-const { execFileSync } = require('node:child_process')
+const assert = require('node:assert/strict')
 const { setTimeout: pause } = require('node:timers/promises')
-const path = require('node:path')
-const api = require('node:module').createRequire(
-  path.resolve(__dirname, '../apps/api/package.json'),
-)
-const { PrismaClient } = api('@eigen/database')
-const { Kafka, logLevel } = api('kafkajs')
-const { createApp } = api('./dist/app')
-const { readConfig } = api('./dist/config')
-const { Sessions } = api('./dist/session')
+const { withEvent, waitFor } = require('./scenario.cjs')
 const count = Number(process.argv[2] || 120)
 const concurrency = Number(process.argv[3] || Math.min(48, count))
 assert.ok(Number.isInteger(count) && count >= 4 && count <= 10000)
 assert.ok(Number.isInteger(concurrency) && concurrency > 0 && concurrency <= Math.min(256, count))
 const capacity = Math.floor(count / 4)
-const scope = 'flash_' + randomUUID().replaceAll('-', '')
-const config = readConfig({
-  DATABASE_URL:
-    'postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen?connection_limit=25&schema=' + scope,
-  REDIS_URL: 'redis://127.0.0.1:56379',
-  KAFKA_BROKER: '127.0.0.1:59092',
-  LIVE_SCOPE: scope,
-})
-const db = new PrismaClient({ datasourceUrl: config.DATABASE_URL })
-let app, stream
 
-async function waitFor(check) {
-  for (let i = 0; i < 100; i++) {
-    if (await check()) return
-    await pause(200)
+const scanners = Number(process.argv[4] || Math.min(8, capacity))
+assert.ok(Number.isInteger(scanners) && scanners >= 1 && scanners <= Math.min(32, capacity))
+
+async function measure(count, concurrency, action) {
+  const latencies = []
+  let next = 0
+  async function worker() {
+    while (next < count) {
+      const start = performance.now()
+      await action(next++)
+      latencies.push(performance.now() - start)
+    }
   }
-  throw new Error('Timed out waiting for the live pipeline')
+  const start = performance.now()
+  const finished = await Promise.allSettled(Array.from({ length: concurrency }, worker))
+  const end = performance.now()
+  const failure = finished.find((r) => r.status === 'rejected')
+  if (failure) throw failure.reason
+  assert.equal(latencies.length, count)
+  latencies.sort((a, b) => a - b)
+  const percentile = (p) => Math.round(latencies[Math.ceil(p * count) - 1])
+  return {
+    end,
+    stats: {
+      count,
+      concurrency,
+      seconds: +((end - start) / 1000).toFixed(2),
+      perSecond: +((1000 * count) / (end - start)).toFixed(1),
+      p50ms: percentile(0.5),
+      p95ms: percentile(0.95),
+      p99ms: percentile(0.99),
+    },
+  }
 }
 
-async function run() {
-  execFileSync('./node_modules/.bin/prisma', ['migrate', 'deploy'], {
-    cwd: path.resolve(__dirname, '../packages/database'),
-    env: { ...process.env, DATABASE_URL: config.DATABASE_URL },
-  })
-  app = await createApp(db, config, undefined, true)
-  await app.listen(0, '127.0.0.1')
-  const base = (await app.getUrl()) + '/api/v2'
+async function burst({ db, base, url, eventId, join, owner }) {
   await waitFor(async () => (await (await fetch(base + '/health/live')).json()).live)
-  const event = await db.event.create({
-    data: {
-      title: 'Flash registration',
-      capacity,
-      published: true,
-      location: 'Lab',
-      startsAt: new Date(Date.now() + 3600000),
-      endsAt: new Date(Date.now() + 7200000),
-      club: {
-        create: {
-          name: 'Load test',
-          organization: { create: { name: 'Test college', slug: scope } },
-        },
-      },
-    },
-  })
-  const eventId = event.id
-  const url = base + '/events/' + eventId
-  // Prepare verified test sessions before timing. HTTP requests still go through the normal guard.
-  const sessions = app.get(Sessions)
-  const users = Array.from({ length: count }, (_, i) => ({
-    id: randomUUID(),
-    name: 'Student ' + i,
-    googleSub: 'student' + i,
-    email: i + '@example.test',
-  }))
-  await db.user.createMany({ data: users })
-  const records = users.map((u) => ({
-    id: randomUUID(),
-    userId: u.id,
-    expiresAt: new Date(Date.now() + 3600000),
-  }))
-  await db.session.createMany({ data: records })
-  const headers = records.map((s) => ({
-    'Idempotency-Key': randomUUID(),
-    Authorization: 'Bearer ' + sessions.mobileToken(s.id),
-  }))
-  const join = (i) =>
-    fetch(url + '/join', {
-      method: 'POST',
-      headers: headers[i],
-      signal: AbortSignal.timeout(20000),
-    })
   assert.equal((await fetch(base + '/studio/live')).status, 401)
   const result = await fetch(url + '/live', { signal: AbortSignal.timeout(300000) })
   assert.equal(result.status, 200)
-  stream = result.body.pipeThrough(new TextDecoderStream()).getReader()
+  const stream = result.body.pipeThrough(new TextDecoderStream()).getReader()
   let latest, received, streamError
   const listen = async () => {
     let pending = ''
@@ -117,37 +74,25 @@ async function run() {
   void listen().catch((error) => {
     streamError = error
   })
-  let next = 0,
-    retries = 0,
-    confirmed = 0
-  const latencies = []
-  const worker = async () => {
-    while (next < count) {
-      const i = next++,
-        begin = performance.now()
-      for (let attempt = 0; ; attempt++) {
-        const res = await join(i)
-        const data = await res.json()
-        if (res.status === 429 && attempt < 12) {
-          const seconds = Number(res.headers.get('Retry-After'))
-          assert.equal(seconds, 1)
-          retries++
-          await pause(seconds * 1000 + Math.random() * 500)
-          continue
-        }
-        assert.equal(res.status, 201, JSON.stringify(data))
-        if (data.state === 'CONFIRMED') confirmed++
-        else assert.equal(data.state, 'WAITLISTED')
-        latencies.push(performance.now() - begin)
-        break
+  let confirmed = 0,
+    retries = 0
+  const { stats, end } = await measure(count, concurrency, async (i) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await join(i)
+      const data = await res.json()
+      if (res.status === 429 && attempt < 12) {
+        const seconds = Number(res.headers.get('Retry-After'))
+        assert.equal(seconds, 1)
+        retries++
+        await pause(seconds * 1000 + Math.random() * 500)
+        continue
       }
+      assert.equal(res.status, 201, JSON.stringify(data))
+      if (data.state === 'CONFIRMED') confirmed++
+      else assert.equal(data.state, 'WAITLISTED')
+      break
     }
-  }
-  const start = performance.now()
-  const finished = await Promise.allSettled(Array.from({ length: concurrency }, worker))
-  const end = performance.now()
-  const failure = finished.find((r) => r.status === 'rejected')
-  if (failure) throw failure.reason
+  })
   assert.equal(confirmed, capacity)
   assert.equal(await db.registration.count({ where: { eventId } }), count)
   assert.equal(
@@ -160,17 +105,11 @@ async function run() {
   })
   assert.equal(latest.confirmed, capacity)
   assert.equal(latest.waiting, count - capacity)
-  latencies.sort((a, b) => a - b)
-  const percentile = (p) => Math.round(latencies[Math.ceil(p * count) - 1])
   const metrics = {
-    count,
-    concurrency,
+    ...stats,
     confirmed,
     waitlisted: latest.waiting,
     retries,
-    seconds: +((end - start) / 1000).toFixed(2),
-    p50ms: percentile(0.5),
-    p95ms: percentile(0.95),
     finalUpdateMs: Math.max(0, Math.round(received - end)),
   }
   // Replays must neither duplicate a booking nor allow an unlimited burst from one account.
@@ -187,30 +126,48 @@ async function run() {
   assert.ok(limited)
   assert.equal(await db.booking.count({ where: { eventId } }), count)
   assert.equal((await db.liveChange.findUniqueOrThrow({ where: { eventId } })).revision, count)
-  console.log(JSON.stringify(metrics))
-}
-
-async function cleanup() {
-  await stream?.cancel()
-  await app?.close()
-  await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + scope + '" CASCADE')
-  await db.$disconnect()
-  if (!app) return
-  const admin = new Kafka({
-    brokers: [config.KAFKA_BROKER],
-    logLevel: logLevel.NOTHING,
-    retry: { retries: 1 },
-  }).admin()
-  try {
-    await admin.connect()
-    await admin.deleteTopics({ topics: ['eigen.registrations.v1.' + scope] })
-  } finally {
-    await admin.disconnect()
+  const passes = await db.registration.findMany({
+    where: { eventId, booking: { confirmed: true } },
+    select: { passId: true },
+  })
+  const scans = await measure(capacity, scanners, async (i) => {
+    // Alternate v1 mobile and v2 web clients on the same confirmed roster.
+    const endpoint = i % 2 ? url.replace('/api/v2/', '/api/v1/') : url
+    const res = await fetch(endpoint + '/scan', {
+      method: 'POST',
+      headers: { ...owner, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+      body: JSON.stringify({ qrCodeIdentifier: passes[i].passId, scanType: 'IN' }),
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 200)
+    assert.equal((await res.json()).direction, 'IN')
+  })
+  await waitFor(() => {
+    if (streamError) throw streamError
+    return latest?.revision === count + capacity
+  })
+  assert.equal(await db.attendanceScan.count({ where: { eventId } }), capacity)
+  const roster = await fetch(url + '/attendance', { headers: owner })
+  assert.equal(roster.status, 200)
+  assert.deepEqual((await roster.json()).counts, { REGISTERED: 0, IN: capacity, OUT: 0 })
+  await stream.cancel()
+  const report = {
+    ...metrics,
+    checkIn: { ...scans.stats, finalUpdateMs: Math.max(0, Math.round(received - scans.end)) },
+  }
+  console.log(JSON.stringify(report))
+  for (const [name, actual] of Object.entries({
+    JOIN_P95_MS: stats.p95ms,
+    SCAN_P95_MS: scans.stats.p95ms,
+    UPDATE_MS: Math.max(report.finalUpdateMs, report.checkIn.finalUpdateMs),
+  })) {
+    const limit = process.env[name]
+    if (limit !== undefined)
+      assert.ok(actual <= Number(limit), name + ' exceeded: ' + actual + ' > ' + limit)
   }
 }
-run()
-  .finally(cleanup)
-  .catch((e) => {
-    console.error(e)
-    process.exitCode = 1
-  })
+
+withEvent({ count, capacity }, burst).catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

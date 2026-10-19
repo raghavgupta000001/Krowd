@@ -58,6 +58,7 @@ export default function Header({
                 <Link to="/profile">Profile</Link>
                 <Link to="/invites">Invitations ({count})</Link>
                 {manage && <Link to="/manage">Manage</Link>}
+                {profile.superAdmin && <Link to="/operations">Operations</Link>}
                 <button onClick={() => change('/auth/logout')}>Sign out</button>
               </div>
             </details>

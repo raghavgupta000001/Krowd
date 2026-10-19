@@ -1,6 +1,15 @@
 import { Controller, Param, ParseUUIDPipe, Sse, UseGuards, type MessageEvent } from '@nestjs/common'
 import { PrismaClient } from '@eigen/database'
-import { Subject, auditTime, filter, map, merge, takeUntil, timer, type Observable } from 'rxjs'
+import {
+  ReplaySubject,
+  auditTime,
+  filter,
+  map,
+  merge,
+  takeUntil,
+  timer,
+  type Observable,
+} from 'rxjs'
 import { studioScope } from './catalog'
 import { LiveUpdates } from './live'
 import { Current, Sessions, type Actor } from './session'
@@ -12,8 +21,12 @@ export class Streams {
     private live: LiveUpdates,
   ) {}
 
-  private readonly stop = new Subject<void>()
+  private readonly stop = new ReplaySubject<void>(1)
   onModuleDestroy() {
+    this.endStreams()
+  }
+
+  endStreams() {
     this.stop.next()
     this.stop.complete()
   }

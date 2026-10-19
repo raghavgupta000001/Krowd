@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common'
 import { PrismaClient, type Prisma } from '@eigen/database'
 import { z } from 'zod'
+import { rankedEvents } from './search'
 import { categories, discoverable } from './event-input'
 import { parse } from './input'
 import { Current, Sessions, type Actor } from './session'
@@ -67,6 +68,28 @@ export class Catalog {
   @Get('catalog')
   async catalog(@Query() query: unknown) {
     const { q, page, category, club, campus, from, until } = parse(filters, query)
+    const take = 12
+    const skip = (page - 1) * take
+    if (q) {
+      const ranked = await this.db.$transaction(
+        async (tx) => {
+          const { ids, total } = await rankedEvents(
+            tx,
+            q,
+            { category, club, campus, from, until },
+            take,
+            skip,
+          )
+          if (!total) return null
+          const rows = await tx.event.findMany({ where: { id: { in: ids } }, include: eventInfo })
+          const indexed = new Map(rows.map((row) => [row.id, row]))
+          return { items: ids.map((id) => indexed.get(id)!), total, pages: Math.ceil(total / take) }
+        },
+        { isolationLevel: 'RepeatableRead' },
+      )
+      if (ranked) return ranked
+    }
+    // Keep substring matches such as the middle of a venue name.
     const search = { contains: q, mode: 'insensitive' as const }
     const where: Prisma.EventWhereInput = {
       ...discoverable,
@@ -87,9 +110,8 @@ export class Catalog {
           }
         : {}),
     }
-    const take = 12
     const [items, total] = await this.db.$transaction([
-      this.db.event.findMany({ where, include: eventInfo, orderBy, skip: (page - 1) * take, take }),
+      this.db.event.findMany({ where, include: eventInfo, orderBy, skip, take }),
       this.db.event.count({ where }),
     ])
     return { items, total, pages: Math.ceil(total / take) }

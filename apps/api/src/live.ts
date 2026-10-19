@@ -136,6 +136,8 @@ export class LiveUpdates {
             // Keep the offset uncommitted while Redis or PostgreSQL is unavailable.
             while (!this.closing) {
               try {
+                // During reconnect the command client can be ready before the subscription.
+                if (!this.subscribed) throw new Error('Waiting for the live subscription')
                 await this.project(data.eventId)
                 return
               } catch {

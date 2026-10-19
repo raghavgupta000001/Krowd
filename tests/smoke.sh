@@ -13,6 +13,17 @@ check /api/v2/health '"status":"ok"'
 check /api/v2/ready '"status":"ready"'
 check /api/v2/auth/config '"clientId"'
 check /api/v2/catalog '"items"'
+check '/api/v2/catalog?q=concert' '"items"'
+check /api/docs-json '"/api/v2/assistant"'
+question='{"question":"Tech events for pairs"}'
+curl -fsS --max-time 15 -H 'X-Eigen: web' -H 'Content-Type: application/json' \
+  -d "$question" "$web/api/v2/assistant" | grep -F '"mode":"catalog"' >/dev/null
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' \
+  -d "$question" "$web/api/v2/assistant")" = 403 ]
+check /operations '<div id="root">'
+check /api/docs-json '"/api/v2/operations"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/operations")" = 401 ]
+curl -fsS --max-time 15 -D - -o /dev/null "$web/api/v2/ready" | grep -Ei '^x-request-id: [a-f0-9-]{36}' >/dev/null
 check /campuses '<div id="root">'
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me")" = 401 ]
 check /api/docs-json '"/api/v2/events/{id}/registration"'

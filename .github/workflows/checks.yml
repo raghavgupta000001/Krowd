@@ -20,7 +20,12 @@ jobs:
       - run: corepack pnpm test
         env:
           TEST_DATABASE_URL: postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen
-      - run: node tests/flash.cjs 40 24
+      - name: Recover after database, Redis and Kafka connection failures
+        run: node tests/recovery.cjs
+      - name: Verify a PostgreSQL backup in isolated databases
+        run: ./tests/restore.sh
+      - name: Exercise flash registration and mixed web and mobile check-in
+        run: node tests/flash.cjs 40 24 8
       - run: docker compose up --build -d --wait --wait-timeout 120
       - run: ./tests/smoke.sh
       - uses: subosito/flutter-action@v2
