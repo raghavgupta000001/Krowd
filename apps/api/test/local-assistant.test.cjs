@@ -85,3 +85,25 @@ test('a listing withdrawn during model inference cannot appear in the answer', a
     assert.deepEqual(answer.sources, [])
   }
 })
+
+test('the local writer can only supply reviewed listing text and a category', async () => {
+  const model = new LocalAssistant(config)
+  const copy = {
+    title: 'Sketch jam',
+    category: 'Art',
+    description: 'Bring a pencil and sketch with friends.',
+  }
+  assert.deepEqual(
+    await model.draft('Sketch jam', async (_, init) => {
+      const input = JSON.parse(JSON.parse(init.body).messages[1].content)
+      assert.deepEqual(input, { brief: 'Sketch jam' })
+      return reply(copy)
+    }),
+    copy,
+  )
+  assert.equal(
+    await model.draft('Sketch jam', async () => reply({ ...copy, published: true })),
+    undefined,
+  )
+  assert.equal(await new LocalAssistant({}).draft('Sketch jam'), undefined)
+})
