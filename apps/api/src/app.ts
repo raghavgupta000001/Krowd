@@ -1,3 +1,4 @@
+import { Planner } from './planner'
 import { LocalAssistant } from './local-assistant'
 import { Assistant } from './assistant'
 import { OperationsController } from './operations'
@@ -60,6 +61,7 @@ class HealthController {
 @Module({
   controllers: [
     Assistant,
+    Planner,
     OperationsController,
     Reports,
     Attendance,

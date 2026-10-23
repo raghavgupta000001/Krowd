@@ -31,3 +31,21 @@ export type Answer = {
     facts: string[]
   }[]
 }
+
+export type EventPlan = {
+  writer: 'local' | 'brief' | 'fallback'
+  venue: { status: 'clear' | 'unchecked' } | { status: 'overlap'; alternative: string | null }
+  checklist: string[]
+  draft: {
+    clubId: string
+    title: string
+    description: string
+    category: string
+    location: string
+    startsAt: string
+    endsAt: string
+    minTeamSize: number
+    maxTeamSize: number
+    capacity: number
+  }
+}
