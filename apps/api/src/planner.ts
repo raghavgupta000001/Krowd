@@ -61,11 +61,15 @@ export class Planner {
         ? 'Confirm the room with the venue coordinator.'
         : 'Check the venue or change the start time before publishing.',
     ]
+    if (copy)
+      checklist.push(
+        'Compare AI wording with your brief. Verify eligibility, timing and any promises before publishing.',
+      )
     if (teamSize > 1) {
       const extra = capacity % teamSize
       checklist.push(
         `Plan for ${Math.floor(capacity / teamSize)} teams of ${teamSize}.` +
-          (extra ? ` ${extra} spare seat(s) cannot fit another team.` : ''),
+          (extra ? ` ${extra} spare ${extra === 1 ? 'seat' : 'seats'} left over.` : ''),
       )
     }
     if (capacity >= 100)
