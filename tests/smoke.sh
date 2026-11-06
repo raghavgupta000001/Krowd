@@ -15,6 +15,9 @@ check /api/v2/auth/config '"clientId"'
 check /api/v2/catalog '"items"'
 check '/api/v2/catalog?q=concert' '"items"'
 check /api/docs-json '"/api/v2/assistant"'
+check /api/docs-json '"/api/v2/clubs/{id}/plan"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -H 'X-Eigen: web' -d '' \
+  "$web/api/v2/clubs/00000000-0000-4000-8000-000000000001/plan")" = 401 ]
 question='{"question":"Tech events for pairs"}'
 curl -fsS --max-time 15 -H 'X-Eigen: web' -H 'Content-Type: application/json' \
   -d "$question" "$web/api/v2/assistant" | grep -F '"mode":"catalog"' >/dev/null
