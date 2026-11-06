@@ -203,6 +203,7 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 | 6 | [Operations and recovery](docs/operations.md), graceful shutdown and [load measurements](docs/flash.md#reproduce-the-load-test) |
 | 7 (pending) | Launch a public demo with Kafka if free compute and a hard ₹0 spending cap are available |
 | 8 | [Ask Eigen](docs/assistant.md), ranked event search and optional local AI recommendations |
+| 9 | [Studio event planner](docs/planner.md), venue checks and reviewed drafts |
 
 ## First release
 
