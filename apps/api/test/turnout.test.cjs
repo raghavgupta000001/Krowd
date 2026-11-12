@@ -26,3 +26,24 @@ test('turnout waits for evidence and weights similar cohorts', () => {
     1,
   )
 })
+
+const { backtest } = require('../dist/turnout')
+test('walk-forward evaluation skips overlapping outcomes and reports percentage points', () => {
+  const spike = event(5, { arrived: 5, endsAt: event(10).endsAt })
+  const history = [...examples, spike, event(6), event(7)]
+  assert.equal(backtest(history.slice(0, 7)), null)
+  assert.deepEqual(backtest(history), { count: 3, neighbors: 16.7, average: 16.7 })
+  assert.deepEqual(backtest(history.reverse()), { count: 3, neighbors: 16.7, average: 16.7 })
+  assert.deepEqual(backtest(Array.from({ length: 25 }, (_, i) => event(i))), {
+    count: 10,
+    neighbors: 0,
+    average: 0,
+  })
+})
+test('similar events can beat the overall club rate for mixed formats', () => {
+  const history = Array.from({ length: 16 }, (_, i) =>
+    event(i, i % 2 ? { teams: true, arrived: 5 } : {}),
+  )
+  const result = backtest(history)
+  assert.ok(result.neighbors < result.average)
+})
