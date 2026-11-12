@@ -49,3 +49,16 @@ export type EventPlan = {
     capacity: number
   }
 }
+
+export type TurnoutForecast = {
+  confirmed: number
+  arrived: number
+  history: number
+  minimumConfirmed: number
+  minimumHistory: number
+  prediction: null | {
+    expected: number
+    method: 'neighbors' | 'average'
+    evaluation: null | { count: number; neighbors: number; average: number }
+  }
+}

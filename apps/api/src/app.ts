@@ -1,3 +1,4 @@
+import { Forecasts } from './forecast'
 import { Planner } from './planner'
 import { LocalAssistant } from './local-assistant'
 import { Assistant } from './assistant'
@@ -62,6 +63,7 @@ class HealthController {
   controllers: [
     Assistant,
     Planner,
+    Forecasts,
     OperationsController,
     Reports,
     Attendance,
