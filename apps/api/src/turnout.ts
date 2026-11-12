@@ -38,3 +38,28 @@ export function estimate(target: Cohort, history: Observation[]) {
   }
   return total / weight
 }
+
+export function clubMean(history: Observation[]) {
+  return history.reduce((sum, row) => sum + row.arrived / row.confirmed, 0) / history.length
+}
+
+// Simulate each past event using only events completed by its start.
+// Errors are absolute differences in turnout rates, in percentage points.
+export function backtest(history: Observation[]) {
+  let count = 0
+  let neighbors = 0
+  let average = 0
+  const recent = [...history].sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())
+  for (const sample of recent) {
+    const earlier = history.filter((row) => row.endsAt <= sample.startsAt)
+    const guess = estimate(sample, earlier)
+    if (guess === null) continue
+    const actual = sample.arrived / sample.confirmed
+    neighbors += Math.abs(guess - actual)
+    average += Math.abs(clubMean(earlier) - actual)
+    if (++count === 10) break
+  }
+  if (count < 3) return null
+  const points = (sum: number) => Math.round((sum * 1000) / count) / 10
+  return { count, neighbors: points(neighbors), average: points(average) }
+}
