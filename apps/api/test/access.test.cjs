@@ -416,6 +416,18 @@ test(
       login,
     })
 
+    await require('./forecast.cjs')(t, {
+      db,
+      agent,
+      staff,
+      admin,
+      owner,
+      visitor,
+      volunteer,
+      cb,
+      a,
+    })
+
     const pending = await invite(admin, 'guest', 'PARTICIPANT')
     await owner
       .post(org + '/' + a + '/revoke')
