@@ -1,3 +1,4 @@
+import Forecast from './Forecast'
 import type { EventPlan } from '@eigen/contracts'
 import Planner from './Planner'
 import { useLive } from '@/lib/live'
@@ -435,6 +436,16 @@ export default function Studio({ change }: { change: Change }) {
           </div>
         ))}
       </div>
+      <Forecast
+        events={events.filter(
+          (e) =>
+            e.published &&
+            !e.cancelledAt &&
+            !e.archivedAt &&
+            !['Live', 'Completed'].includes(phase(e)) &&
+            clubs.some((c) => c.id === e.clubId),
+        )}
+      />
       {capped.length > 0 && (
         <section className="rounded-2xl text-white bg-[#102c29] p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
