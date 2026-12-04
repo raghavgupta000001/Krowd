@@ -91,6 +91,11 @@ async function start() {
       clubs: { create: { clubId: club.id } },
     },
   })
+  if (process.argv.includes('--forecast-demo')) {
+    const fixture = await require('./turnout-fixture.cjs')(db, club.id)
+    await fixture.populate()
+    console.log('Synthetic attendance enabled. Select Prototype Lab in the Studio forecast.')
+  }
   const duty = await db.event.findFirstOrThrow({
     where: { clubId: club.id, title: 'Portfolio Review' },
   })
