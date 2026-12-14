@@ -23,11 +23,11 @@ export default function Register({
     <main className="signin">
       <section className="flex min-h-[65vh] flex-col justify-between gap-12 p-8 sm:p-14">
         <Link to="/" className="wordmark">
-          Eigen<span>.</span>
+          Krowd<span>.</span>
         </Link>
         <div className="mx-auto w-full max-w-sm">
           <p className="eyebrow">Campus events</p>
-          <h1 className="mt-4 text-5xl font-semibold tracking-tight">Welcome to Eigen.</h1>
+          <h1 className="mt-4 text-5xl font-semibold tracking-tight">Welcome to Krowd.</h1>
           <p className="mb-8 mt-5 leading-7 text-slate-600">
             Find events across colleges, join a club’s organizing team and manage your invitations.
           </p>

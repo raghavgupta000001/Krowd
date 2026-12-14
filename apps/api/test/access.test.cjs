@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const request = require('supertest')
-const { PrismaClient } = require('@eigen/database')
+const { PrismaClient } = require('@krowd/database')
 const { createApp } = require('../dist/app')
 const { readConfig } = require('../dist/config')
 
@@ -42,7 +42,7 @@ test(
     await app.init()
     t.after(() => app.close())
     const server = app.getHttpServer()
-    const agent = () => request.agent(server).set('X-Eigen', 'web')
+    const agent = () => request.agent(server).set('X-Krowd', 'web')
     const login = async (googleToken) => {
       const client = agent()
       const response = await client.post('/api/v2/auth/google').send({ googleToken }).expect(200)

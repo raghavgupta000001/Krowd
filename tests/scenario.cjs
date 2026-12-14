@@ -6,7 +6,7 @@ const path = require('node:path')
 const api = require('node:module').createRequire(
   path.resolve(__dirname, '../apps/api/package.json'),
 )
-const { PrismaClient } = api('@eigen/database')
+const { PrismaClient } = api('@krowd/database')
 const { Kafka, logLevel } = api('kafkajs')
 const { createApp } = api('./dist/app')
 const { readConfig } = api('./dist/config')
@@ -22,9 +22,9 @@ async function waitFor(check) {
 async function withEvent({ count, capacity, ports = {} }, exercise) {
   const scope = 'flash_' + randomUUID().replaceAll('-', '')
   const urlFor = (port) =>
-    'postgresql://eigen:eigen_dev@127.0.0.1:' +
+    'postgresql://krowd:krowd_dev@127.0.0.1:' +
     port +
-    '/eigen?connection_limit=25&connect_timeout=2&schema=' +
+    '/krowd?connection_limit=25&connect_timeout=2&schema=' +
     scope
   const config = readConfig({
     DATABASE_URL: urlFor(ports.db || 55432),
@@ -108,7 +108,7 @@ async function withEvent({ count, capacity, ports = {} }, exercise) {
     }).admin()
     try {
       await admin.connect()
-      const topic = 'eigen.registrations.v1.' + scope
+      const topic = 'krowd.registrations.v1.' + scope
       if ((await admin.listTopics()).includes(topic)) await admin.deleteTopics({ topics: [topic] })
     } finally {
       await admin.disconnect()

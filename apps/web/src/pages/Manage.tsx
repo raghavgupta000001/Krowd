@@ -188,7 +188,7 @@ export default function Manage({ college, change, profile }: Props) {
                 <input type="email" required name="email" />
               </label>
               <p className="text-sm">
-                Invitations appear in Eigen for seven days. No email is sent.
+                Invitations appear in Krowd for seven days. No email is sent.
               </p>
               <Button>Send invitation</Button>
             </form>

@@ -26,10 +26,10 @@ importers:
 
   apps/api:
     dependencies:
-      '@eigen/contracts':
+      '@krowd/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@eigen/database':
+      '@krowd/database':
         specifier: workspace:*
         version: link:../../packages/database
       '@nestjs/common':
@@ -93,7 +93,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@eigen/contracts':
+      '@krowd/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@fontsource-variable/manrope':

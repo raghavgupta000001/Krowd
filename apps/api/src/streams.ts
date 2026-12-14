@@ -1,5 +1,5 @@
 import { Controller, Param, ParseUUIDPipe, Sse, UseGuards, type MessageEvent } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import {
   ReplaySubject,
   auditTime,

@@ -1,8 +1,8 @@
 // Run only against tests/local-demo.cjs. Identity fixtures never reach the production API.
 import 'dart:convert';
-import 'package:eigen/services/api.dart';
-import 'package:eigen/services/auth_service.dart';
-import 'package:eigen/services/event_service.dart';
+import 'package:krowd/services/api.dart';
+import 'package:krowd/services/auth_service.dart';
+import 'package:krowd/services/event_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -48,13 +48,13 @@ void main() {
         (await events.fetchAttendees(event.id)).withStatus('OUT').length,
         1,
       );
-      await const EigenApi().send('users/logout', body: {});
+      await const KrowdApi().send('users/logout', body: {});
       await expectLater(
         events.fetchMyEvents(),
         throwsA(isA<ApiFailure>().having((e) => e.status, 'status', 401)),
       );
     },
-    skip: const String.fromEnvironment('EIGEN_API_BASE') != demo,
+    skip: const String.fromEnvironment('KROWD_API_BASE') != demo,
   );
   test(
     'a mixed team remains visible to an organizer on both scan directions',
@@ -109,6 +109,6 @@ void main() {
         1,
       );
     },
-    skip: const String.fromEnvironment('EIGEN_API_BASE') != demo,
+    skip: const String.fromEnvironment('KROWD_API_BASE') != demo,
   );
 }

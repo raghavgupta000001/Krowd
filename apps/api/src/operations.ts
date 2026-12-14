@@ -1,6 +1,6 @@
 import { Controller, Get, UseGuards } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
-import type { Operations } from '@eigen/contracts'
+import { PrismaClient } from '@krowd/database'
+import type { Operations } from '@krowd/contracts'
 import { requireAccess } from './access'
 import { LiveUpdates } from './live'
 import { Current, Sessions, type Actor } from './session'

@@ -7,12 +7,12 @@ const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 const api = createRequire(path.join(root, 'apps/api/package.json'))
-const { PrismaClient } = api('@eigen/database')
+const { PrismaClient } = api('@krowd/database')
 const { createApp } = api('./dist/app')
 const { readConfig } = api('./dist/config')
 const web = path.join(root, 'apps/web/dist')
 const schema = 'demo_' + randomUUID().replaceAll('-', '')
-const database = 'postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen?schema=' + schema
+const database = 'postgresql://krowd:krowd_dev@127.0.0.1:55432/krowd?schema=' + schema
 const db = new PrismaClient({ datasourceUrl: database })
 const host = '127.0.0.1:5190'
 const identities = new Map([
@@ -39,17 +39,17 @@ const verifier = {
 }
 
 const chooser = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Eigen · Test accounts</title>
+<title>Krowd · Test accounts</title>
 <style>body{font:16px/1.6 system-ui;color:#163331;background:#f6f7f4;max-width:520px;margin:10vh auto;padding:24px}
 button{font:inherit;background:#142a2c;color:white;padding:16px 20px;margin:8px 0;border:none;border-radius:14px;cursor:pointer;width:100%;text-align:left}small{color:#c8ff60;display:block}</style>
-<strong>EIGEN / LOCAL DEMO</strong><h1>Choose a test account</h1>
+<strong>KROWD / LOCAL DEMO</strong><h1>Choose a test account</h1>
 <p>Try the two colleges with sample identities. Use fictional data. Changes disappear when the demo server stops.</p>
 ${Array.from(identities, ([id, name]) => '<button value="' + id + '">' + name + '<small>' + id + '@example.test</small></button>').join('')}
 <p id="problem"></p><script src="/demo.js"></script>`
 const script = `document.onclick=async e=>{
   const button=e.target.closest('button')
   if(!button)return
-  const response=await fetch('/api/v2/auth/google',{method:'POST',headers:{'Content-Type':'application/json','X-Eigen':'web'},body:JSON.stringify({googleToken:button.value})})
+  const response=await fetch('/api/v2/auth/google',{method:'POST',headers:{'Content-Type':'application/json','X-Krowd':'web'},body:JSON.stringify({googleToken:button.value})})
   if(response.ok)location.assign('/dashboard')
   else document.querySelector('#problem').textContent='Unable to start this test session.'
 }`
@@ -72,7 +72,7 @@ async function start() {
   })
   execFileSync(
     'docker',
-    ['compose', 'exec', '-T', 'db', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'eigen', '-d', 'eigen'],
+    ['compose', 'exec', '-T', 'db', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'krowd', '-d', 'krowd'],
     {
       cwd: root,
       input:
@@ -141,7 +141,7 @@ async function start() {
   if (process.argv.includes('--test-mobile')) {
     const test = spawn(
       'flutter',
-      ['--no-version-check', 'test', '--no-pub', '--dart-define=EIGEN_API_BASE=http://' + host + '/api/v1'],
+      ['--no-version-check', 'test', '--no-pub', '--dart-define=KROWD_API_BASE=http://' + host + '/api/v1'],
       { cwd: path.join(root, 'apps/mobile'), stdio: 'inherit' },
     )
     const [status] = await once(test, 'exit')

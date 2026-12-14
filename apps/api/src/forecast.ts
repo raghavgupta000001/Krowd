@@ -1,6 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common'
-import type { TurnoutForecast } from '@eigen/contracts'
-import { PrismaClient } from '@eigen/database'
+import type { TurnoutForecast } from '@krowd/contracts'
+import { PrismaClient } from '@krowd/database'
 import { managesClub, requireAccess, type Database } from './access'
 import { Current, Sessions, type Actor } from './session'
 import { discoverable } from './event-input'

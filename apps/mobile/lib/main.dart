@@ -11,7 +11,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Eigen Check-in',
+      title: 'Krowd Check-in',
       debugShowCheckedModeBanner: false,
       // The sleek Black and White Theme
       theme: ThemeData(

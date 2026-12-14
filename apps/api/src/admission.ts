@@ -19,7 +19,7 @@ export class SharedRedis {
   readonly client?: Redis
   readonly prefix: string
   constructor(@Inject('CONFIG') config: Config) {
-    this.prefix = 'eigen:' + config.LIVE_SCOPE + ':'
+    this.prefix = 'krowd:' + config.LIVE_SCOPE + ':'
     if (config.REDIS_URL) {
       this.client = new Redis(config.REDIS_URL, {
         commandTimeout: 1000,

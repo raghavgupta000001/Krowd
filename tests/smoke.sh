@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-web=${EIGEN_WEB_URL:-http://127.0.0.1:5180}
+web=${KROWD_WEB_URL:-http://127.0.0.1:5180}
 check() {
   curl -fsS --max-time 15 "$web$1" | grep -F "$2" >/dev/null || {
     echo "Unexpected response from $web$1" >&2
@@ -16,10 +16,10 @@ check /api/v2/catalog '"items"'
 check '/api/v2/catalog?q=concert' '"items"'
 check /api/docs-json '"/api/v2/assistant"'
 check /api/docs-json '"/api/v2/clubs/{id}/plan"'
-[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -H 'X-Eigen: web' -d '' \
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -H 'X-Krowd: web' -d '' \
   "$web/api/v2/clubs/00000000-0000-4000-8000-000000000001/plan")" = 401 ]
 question='{"question":"Tech events for pairs"}'
-curl -fsS --max-time 15 -H 'X-Eigen: web' -H 'Content-Type: application/json' \
+curl -fsS --max-time 15 -H 'X-Krowd: web' -H 'Content-Type: application/json' \
   -d "$question" "$web/api/v2/assistant" | grep -F '"mode":"catalog"' >/dev/null
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' \
   -d "$question" "$web/api/v2/assistant")" = 403 ]
@@ -49,4 +49,4 @@ until curl -fsS --max-time 3 "$web/api/v2/health/live" | grep -F '"live":true' >
   fi
   sleep 1
 done
-echo "Eigen web, proxy, API, database, Redis and Kafka are ready."
+echo "Krowd web, proxy, API, database, Redis and Kafka are ready."
