@@ -10,7 +10,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { requireAccess } from './access'

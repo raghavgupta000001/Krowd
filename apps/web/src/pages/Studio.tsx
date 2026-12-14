@@ -1,5 +1,5 @@
 import Forecast from './Forecast'
-import type { EventPlan } from '@eigen/contracts'
+import type { EventPlan } from '@krowd/contracts'
 import Planner from './Planner'
 import { useLive } from '@/lib/live'
 import { useState, useEffect, type FormEvent } from 'react'

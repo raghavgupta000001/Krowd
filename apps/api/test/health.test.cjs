@@ -8,7 +8,7 @@ test('configuration errors identify settings without printing credentials', () =
   assert.throws(() => readConfig({ PORT: '0', DATABASE_URL: 'https://user:secret@example.com' }), {
     message: 'Invalid server configuration: PORT, DATABASE_URL',
   })
-  assert.equal(readConfig({ DATABASE_URL: 'postgresql://localhost/eigen' }).PORT, 3000)
+  assert.equal(readConfig({ DATABASE_URL: 'postgresql://localhost/krowd' }).PORT, 3000)
 })
 
 test('database failure affects readiness only and recovers without restarting', async (t) => {
@@ -23,7 +23,7 @@ test('database failure affects readiness only and recovers without restarting', 
       },
       async $disconnect() {},
     },
-    readConfig({ DATABASE_URL: 'postgresql://localhost/eigen' }),
+    readConfig({ DATABASE_URL: 'postgresql://localhost/krowd' }),
     undefined,
     true,
   )
@@ -69,7 +69,7 @@ test('shutdown refuses new work but lets an already started database request fin
       },
       async $disconnect() {},
     },
-    readConfig({ DATABASE_URL: 'postgresql://localhost/eigen' }),
+    readConfig({ DATABASE_URL: 'postgresql://localhost/krowd' }),
     undefined,
     true,
   )

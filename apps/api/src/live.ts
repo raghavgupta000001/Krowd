@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import { Kafka, Partitioners, logLevel } from 'kafkajs'
 import type Redis from 'ioredis'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -97,9 +97,9 @@ export class LiveUpdates {
   }
 
   private async run(broker: string) {
-    const topic = 'eigen.registrations.v1.' + this.config.LIVE_SCOPE
+    const topic = 'krowd.registrations.v1.' + this.config.LIVE_SCOPE
     const kafka = new Kafka({
-      clientId: 'eigen',
+      clientId: 'krowd',
       brokers: [broker],
       logLevel: logLevel.NOTHING,
       retry: { retries: 3 },

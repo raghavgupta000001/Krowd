@@ -22,7 +22,7 @@ class AuthService {
   }
 
   Future<UserModel> exchange(String token) async {
-    final response = await const EigenApi().send(
+    final response = await const KrowdApi().send(
       'users/login/google',
       body: {'googleToken': token},
       login: true,
@@ -35,7 +35,7 @@ class AuthService {
 
   Future<void> logout() async {
     try {
-      await const EigenApi().send('users/logout', body: {});
+      await const KrowdApi().send('users/logout', body: {});
     } on ApiFailure {
       // Local sign-out must also work offline.
     } finally {
@@ -45,7 +45,7 @@ class AuthService {
       await _initialize();
       await _google.signOut();
     } on Exception {
-      // The Eigen session is already cleared.
+      // The Krowd session is already cleared.
     }
   }
 }

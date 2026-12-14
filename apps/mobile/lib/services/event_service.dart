@@ -5,8 +5,8 @@ import '../models/team_model.dart';
 import 'api.dart';
 
 class EventService {
-  const EventService({this.api = const EigenApi()});
-  final EigenApi api;
+  const EventService({this.api = const KrowdApi()});
+  final KrowdApi api;
   Future<List<EventModel>> fetchMyEvents() async {
     final data = (await api.send('events/my-club-events'))['data'] as List;
     return data.map((e) => EventModel.fromJson(e)).toList();

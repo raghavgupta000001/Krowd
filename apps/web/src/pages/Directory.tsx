@@ -2,7 +2,7 @@ import { availability, countdown, useLive } from '@/lib/live'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from 'lucide-react'
-import AskEigen from './AskEigen'
+import AskKrowd from './AskKrowd'
 import Enrollment from './Enrollment'
 import { Artwork, Grid, Save } from './Events'
 import {
@@ -84,7 +84,7 @@ export function Detail({ reader }: { reader: Reader }) {
           </p>
           <p className="whitespace-pre-line leading-7 text-slate-700">{event.description}</p>
           {!event.cancelledAt && !event.archivedAt && Date.parse(event.endsAt) > now && (
-            <AskEigen key={event.id} scope={{ eventId: event.id }} />
+            <AskKrowd key={event.id} scope={{ eventId: event.id }} />
           )}
         </div>
         <aside className="panel stack text-sm self-start">

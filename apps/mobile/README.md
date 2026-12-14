@@ -1,4 +1,4 @@
-# Eigen mobile
+# Krowd mobile
 
 The Flutter app lets staff view assigned events, check the roster and scan people in and out. Organizers can export a PDF roster. Students can show their account QR from the profile. Each team member checks in individually.
 
@@ -16,7 +16,7 @@ flutter run
 Android debug builds use `http://10.0.2.2:3100/api/v1` to reach the development machine. Other debug targets default to `http://127.0.0.1:3100/api/v1`. On a physical phone, provide an HTTPS address reachable from the phone. Include the `/api/v1` suffix.
 
 ```sh
-flutter run --dart-define=EIGEN_API_BASE=https://your-host.example/api/v1 \
+flutter run --dart-define=KROWD_API_BASE=https://your-host.example/api/v1 \
   --dart-define=GOOGLE_CLIENT_ID=your-web-client-id
 ```
 
@@ -26,7 +26,7 @@ Profile and release builds require an explicit HTTPS API. Before distributing th
 
 ## Test without Google
 
-Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../README.md#try-eigen-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
+Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../docs/development.md#try-krowd-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
 
 ```sh
 node tests/local-demo.cjs --test-mobile

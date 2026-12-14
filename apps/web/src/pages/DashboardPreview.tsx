@@ -22,7 +22,7 @@ export default function DashboardPreview() {
     <main className="preview">
       <header>
         <strong>IIIT Kota</strong>
-        <Link to="/">Back to Eigen</Link>
+        <Link to="/">Back to Krowd</Link>
       </header>
       <p>Local preview · Sample events only</p>
       <h1>Event dashboard</h1>

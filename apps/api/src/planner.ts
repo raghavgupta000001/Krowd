@@ -8,8 +8,8 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
-import type { EventPlan } from '@eigen/contracts'
+import { PrismaClient } from '@krowd/database'
+import type { EventPlan } from '@krowd/contracts'
 import { z } from 'zod'
 import { managesClub, requireAccess } from './access'
 import { parse } from './input'

@@ -1,17 +1,17 @@
-name: eigen
+name: krowd
 services:
   db:
     image: postgres:17-bookworm
     environment:
-      POSTGRES_USER: eigen
-      POSTGRES_PASSWORD: eigen_dev
-      POSTGRES_DB: eigen
+      POSTGRES_USER: krowd
+      POSTGRES_PASSWORD: krowd_dev
+      POSTGRES_DB: krowd
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U eigen -d eigen"]
+      test: ["CMD-SHELL", "pg_isready -U krowd -d krowd"]
       interval: 3s
       timeout: 3s
       retries: 15
@@ -68,7 +68,7 @@ services:
         max-size: "10m"
         max-file: "3"
     environment:
-      DATABASE_URL: postgresql://eigen:eigen_dev@db:5432/${EIGEN_DATABASE:-eigen}?connect_timeout=3&connection_limit=25&pool_timeout=5
+      DATABASE_URL: postgresql://krowd:krowd_dev@db:5432/${KROWD_DATABASE:-krowd}?connect_timeout=3&connection_limit=25&pool_timeout=5
       PORT: 3000
       REDIS_URL: redis://redis:6379
       KAFKA_BROKER: kafka:9092
@@ -95,7 +95,7 @@ services:
     build: .
     environment:
       API_PROXY_TARGET: http://api:3000
-    command: ["pnpm", "--filter", "@eigen/web", "dev", "--host", "0.0.0.0", "--strictPort"]
+    command: ["pnpm", "--filter", "@krowd/web", "dev", "--host", "0.0.0.0", "--strictPort"]
     ports:
       - "127.0.0.1:5180:5173"
     depends_on:

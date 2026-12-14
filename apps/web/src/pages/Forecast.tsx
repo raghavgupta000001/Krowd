@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChartNoAxesCombined, RefreshCw } from 'lucide-react'
-import type { TurnoutForecast } from '@eigen/contracts'
+import type { TurnoutForecast } from '@krowd/contracts'
 import { Button } from '@/components/ui/button'
 import { useResource, when, type Listing } from '@/lib/catalog'
 
@@ -81,7 +81,7 @@ function Estimate({ event }: { event: Listing }) {
           <details>
             <summary className="font-semibold cursor-pointer">How the estimate works</summary>
             <p className="mt-2">
-              Eigen compares category, team format, duration and confirmed headcount within this
+              Krowd compares category, team format, duration and confirmed headcount within this
               club. It uses the club average when its historical error is equal or lower. Past
               errors use final rosters. Future registrations and the waitlist are excluded.
             </p>

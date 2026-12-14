@@ -25,7 +25,7 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import { z } from 'zod'
 import { audit, eventStaff, managesClub, requireAccess } from './access'
 import { Current, Sessions, type Actor } from './session'

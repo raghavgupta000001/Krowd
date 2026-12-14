@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import { z } from 'zod'
 import { audit, isAdmin, requireAccess } from './access'
 import { parse } from './input'

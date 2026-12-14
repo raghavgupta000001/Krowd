@@ -15,7 +15,7 @@ class ApiFailure implements Exception {
 }
 
 String get apiBase {
-  const configured = String.fromEnvironment('EIGEN_API_BASE');
+  const configured = String.fromEnvironment('KROWD_API_BASE');
   final local = defaultTargetPlatform == TargetPlatform.android && !kIsWeb
       ? '10.0.2.2'
       : '127.0.0.1';
@@ -33,7 +33,7 @@ String get apiBase {
               uri.scheme == 'http' &&
               ['10.0.2.2', '127.0.0.1', 'localhost'].contains(uri.host)))) {
     throw const ApiFailure(
-      'Configure EIGEN_API_BASE with the HTTPS API address.',
+      'Configure KROWD_API_BASE with the HTTPS API address.',
     );
   }
   return value;
@@ -41,7 +41,7 @@ String get apiBase {
 
 class MobileSession {
   static const storage = FlutterSecureStorage();
-  static const key = 'eigen_session_v1';
+  static const key = 'krowd_session_v1';
   static Future<void> save(String token, UserModel user) async {
     await storage.write(
       key: key,
@@ -71,8 +71,8 @@ class MobileSession {
   static Future<void> clear() => storage.delete(key: key);
 }
 
-class EigenApi {
-  const EigenApi();
+class KrowdApi {
+  const KrowdApi();
   Future<Map<String, dynamic>> send(
     String path, {
     Map<String, dynamic>? body,
@@ -109,7 +109,7 @@ class EigenApi {
       }
     } on Exception {
       throw const ApiFailure(
-        'Cannot reach Eigen. Check the connection and refresh the roster.',
+        'Cannot reach Krowd. Check the connection and refresh the roster.',
       );
     }
     if (response.statusCode == 401) {

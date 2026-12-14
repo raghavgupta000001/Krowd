@@ -19,7 +19,7 @@ jobs:
       - run: docker compose up -d --wait db redis kafka
       - run: corepack pnpm test
         env:
-          TEST_DATABASE_URL: postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen
+          TEST_DATABASE_URL: postgresql://krowd:krowd_dev@127.0.0.1:55432/krowd
       - name: Recover after database, Redis and Kafka connection failures
         run: node tests/recovery.cjs
       - name: Verify a PostgreSQL backup in isolated databases

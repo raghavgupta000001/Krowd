@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { CalendarClock, Sparkles } from 'lucide-react'
-import type { EventPlan } from '@eigen/contracts'
+import type { EventPlan } from '@krowd/contracts'
 import { Button } from '@/components/ui/button'
 import { api, message } from '@/lib/api'
 import { when, type Host } from '@/lib/catalog'
@@ -43,7 +43,7 @@ function Preview({ plan, review }: { plan: EventPlan; review: (draft: Draft) => 
         <p>
           {draft.location} · {when(draft.startsAt)} – {when(draft.endsAt)}
         </p>
-        {alternative && <p>Next available start in Eigen · {when(alternative)}</p>}
+        {alternative && <p>Next available start in Krowd · {when(alternative)}</p>}
         {venue.status === 'overlap' && !alternative && (
           <p>No free slot found in the next seven days.</p>
         )}
