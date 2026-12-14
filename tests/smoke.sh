@@ -32,6 +32,9 @@ check /campuses '<div id="root">'
 check /api/docs-json '"/api/v2/events/{id}/registration"'
 check /api/docs-json '"/api/v2/events/{id}/team"'
 check /api/docs-json '"/api/v2/events/{id}/attendance"'
+check /api/docs-json '"/api/v2/events/{id}/forecast"'
+[ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" \
+  "$web/api/v2/events/00000000-0000-4000-8000-000000000001/forecast")" = 401 ]
 check /api/docs-json '"/api/v2/events/{id}/scan"'
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/attendance")" = 401 ]
 [ "$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" "$web/api/v2/me/notices")" = 401 ]
