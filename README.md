@@ -48,6 +48,10 @@ OLLAMA_ORIGIN=http://127.0.0.1:11434 node tests/local-demo.cjs
 
 On Discover, ask “Tech events”, enter a preference like “I want to build a prototype with a friend” and select **Get a local AI pick**. See the [assistant guide](docs/assistant.md) for configuration, API examples and limits.
 
+### Plan and forecast in Studio
+
+As **Club admin**, open **Studio → Plan an event** to [check a venue and prepare a draft](docs/planner.md). To try attendance forecasting with synthetic history, add `--forecast-demo` when starting the harness. Select **Prototype Lab** under **Attendance forecast**. See the [forecast guide](docs/forecast.md) for the model, demo commands and limitations.
+
 ### Monitor the platform
 
 Choose **Platform owner**, open the account menu and select **Operations**. Keep the page visible while using a second browser profile to register or check someone in. Traffic, service status and delayed updates refresh every 15 seconds. See the [operations guide](docs/operations.md) for failure diagnosis, backup, restore and cutover instructions.
@@ -204,6 +208,7 @@ The tests exercise the compiled API. The integration test runs migrations in a d
 | 7 (pending) | Launch a public demo with Kafka if free compute and a hard ₹0 spending cap are available |
 | 8 | [Ask Eigen](docs/assistant.md), ranked event search and optional local AI recommendations |
 | 9 | [Studio event planner](docs/planner.md), venue checks and reviewed drafts |
+| 10 | [Attendance forecasts](docs/forecast.md), historical comparison and low-data handling |
 
 ## First release
 
