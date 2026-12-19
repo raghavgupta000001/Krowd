@@ -13,3 +13,9 @@ FROM dependencies AS build
 COPY . .
 RUN pnpm db:generate && pnpm build
 CMD ["sh", "-c", "pnpm db:migrate && exec node apps/api/dist/main.js"]
+
+FROM nginx:stable-alpine AS gateway
+COPY ops/ngrok.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
+
+FROM build AS api
