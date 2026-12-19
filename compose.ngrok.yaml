@@ -1,0 +1,26 @@
+# Use through ops/share.sh. Independent network and volumes, one loopback port.
+services:
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${KROWD_DB_PASSWORD:?Start with ops/share.sh}
+  kafka:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${KROWD_SESSION_SECRET:?Start with ops/share.sh}
+      DATABASE_URL: postgresql://krowd:${KROWD_DB_PASSWORD}@db:5432/krowd?connect_timeout=3&connection_limit=25&pool_timeout=5
+      LIVE_SCOPE: share
+      SUPER_ADMIN_SUB: ${KROWD_SHARE_OWNER:-}
+      OLLAMA_ORIGIN: ""
+  web:
+    build:
+      target: gateway
+    command: ["nginx", "-g", "daemon off;"]
+    ports: !override ["127.0.0.1:5280:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v2/ready"]
