@@ -21,6 +21,9 @@ android {
 
     defaultConfig {
         applicationId = "io.github.raghavgupta000001.krowd"
+        if (project.findProperty("target")?.toString()?.endsWith("preview.dart") == true) {
+            applicationIdSuffix = ".preview"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

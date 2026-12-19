@@ -2,6 +2,19 @@
 
 The Flutter app lets staff view assigned events, check the roster and scan people in and out. Organizers can export a PDF roster. Students can show their account QR from the profile. Each team member checks in individually.
 
+## Offline Android preview
+
+The separate `lib/preview.dart` entry point opens the same event roster screen with five fictional attendees. Tap **Try in**, choose a pass and check **Inside**. Use **Try out** and check **Exited**. Restart the app to reset. The preview simulates a scan without using a camera, account or server.
+
+To build the preview from this directory with the Flutter and Android SDKs installed, run these commands.
+
+```sh
+flutter pub get
+flutter build apk --release --target-platform android-arm64 -t lib/preview.dart
+```
+
+The output is `build/app/outputs/flutter-apk/app-release.apk`. This ARM64 preview uses the development signing key and a separate application ID ending in `.preview`. Keep production signing keys outside the repository. Use the normal `lib/main.dart` entry point for real accounts, QR scanning and server-backed attendance.
+
 ## Run on an Android emulator
 
 Use Flutter 3.44.0 as in CI. Start Docker Compose from the repository root and open an Android emulator with Google Play services.
@@ -22,7 +35,7 @@ flutter run --dart-define=KROWD_API_BASE=https://your-host.example/api/v1 \
 
 Use the same Google web client ID as the API. Register the Android application ID and signing certificate with your Google project. For iOS, configure the native Google client and URL scheme. Allow camera access for scanning. Staff need an event assignment or an admin role covering the event.
 
-Profile and release builds require an explicit HTTPS API. Before distributing the Android app, replace the example application ID and development signing configuration. Verify Google login and camera scanning on a physical device. The repository does not provision a hosted backend.
+Profile and release builds require an explicit HTTPS API. Before distributing the Android app, confirm the application ID and replace the development signing configuration. Verify Google login and camera scanning on a physical device. The repository does not provision a hosted backend.
 
 ## Test without Google
 
