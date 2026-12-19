@@ -11,14 +11,20 @@ import 'package:printing/printing.dart';
 
 class EventDetailsScreen extends StatefulWidget {
   final EventModel event;
-  const EventDetailsScreen({super.key, required this.event});
+  final EventService service;
+  final Future<void> Function(BuildContext, String)? simulate;
+  const EventDetailsScreen({
+    super.key,
+    required this.event,
+    this.service = const EventService(),
+    this.simulate,
+  });
 
   @override
   State<EventDetailsScreen> createState() => _EventDetailsScreenState();
 }
 
 class _EventDetailsScreenState extends State<EventDetailsScreen> {
-  final EventService _eventService = EventService();
   bool _isLoading = true;
   Roster _roster = const Roster([]);
   List<Object> get _allAttendees => _roster.entries;
@@ -35,7 +41,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   Future<void> _loadAttendees() async {
     setState(() => _isLoading = true);
     try {
-      final live = await _eventService.fetchAttendees(widget.event.id);
+      final live = await widget.service.fetchAttendees(widget.event.id);
       if (!mounted) return;
       setState(() {
         _roster = live;
@@ -111,6 +117,12 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   }
 
   Future<void> _openScannerAndRefresh(String type) async {
+    final simulate = widget.simulate;
+    if (simulate != null) {
+      await simulate(context, type);
+      if (mounted) await _loadAttendees();
+      return;
+    }
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -221,9 +233,9 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => _openScannerAndRefresh('IN'),
                     icon: const Icon(Icons.login, color: Colors.white),
-                    label: const Text(
-                      'SCAN IN',
-                      style: TextStyle(
+                    label: Text(
+                      widget.simulate == null ? 'SCAN IN' : 'TRY IN',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
@@ -239,9 +251,9 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => _openScannerAndRefresh('OUT'),
                     icon: const Icon(Icons.logout, color: Colors.white),
-                    label: const Text(
-                      'SCAN OUT',
-                      style: TextStyle(
+                    label: Text(
+                      widget.simulate == null ? 'SCAN OUT' : 'TRY OUT',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
