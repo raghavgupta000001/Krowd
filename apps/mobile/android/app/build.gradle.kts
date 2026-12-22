@@ -21,8 +21,10 @@ android {
 
     defaultConfig {
         applicationId = "io.github.raghavgupta000001.krowd"
+        manifestPlaceholders["appLabel"] = "Krowd"
         if (project.findProperty("target")?.toString()?.endsWith("preview.dart") == true) {
             applicationIdSuffix = ".preview"
+            manifestPlaceholders["appLabel"] = "Krowd Preview"
         }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

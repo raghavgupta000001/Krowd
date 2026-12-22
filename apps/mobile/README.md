@@ -10,10 +10,10 @@ To build the preview from this directory with the Flutter and Android SDKs insta
 
 ```sh
 flutter pub get
-flutter build apk --release --target-platform android-arm64 -t lib/preview.dart
+flutter build apk --release --target-platform android-arm64 --split-per-abi -t lib/preview.dart
 ```
 
-The output is `build/app/outputs/flutter-apk/app-release.apk`. This ARM64 preview uses the development signing key and a separate application ID ending in `.preview`. Keep production signing keys outside the repository. Use the normal `lib/main.dart` entry point for real accounts, QR scanning and server-backed attendance.
+The output is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. This ARM64 preview uses the development signing key and a separate application ID ending in `.preview`. Keep production signing keys outside the repository. Use the normal `lib/main.dart` entry point for real accounts, QR scanning and server-backed attendance.
 
 ## Run on an Android emulator
 
