@@ -133,6 +133,7 @@ async function start() {
     if (req.path.startsWith('/api/')) return next()
     if (req.path === '/demo' || req.path === '/') return res.send(chooser)
     if (req.path === '/demo.js') return res.type('js').send(script)
+    if (req.path === '/krowd.svg') return res.sendFile(path.join(web, 'krowd.svg'))
     if (/^\/assets\/[\w.-]+\.(js|css|webp|woff2)$/.test(req.path))
       return res.sendFile(path.join(web, req.path))
     return res.send(index)
