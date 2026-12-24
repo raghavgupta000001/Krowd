@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import type { Operations as Sample } from '@eigen/contracts'
+import type { Operations as Sample } from '@krowd/contracts'
 import { useResource } from '@/lib/catalog'
 import { Button } from '@/components/ui/button'
 

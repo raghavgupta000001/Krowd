@@ -100,7 +100,7 @@ function Portal() {
         navigate('/manage')
       } else
         setNotice(
-          path.endsWith('/invitations') ? 'Invitation added to their Eigen inbox.' : 'Saved',
+          path.endsWith('/invitations') ? 'Invitation added to their Krowd inbox.' : 'Saved',
         )
       return true
     } catch (err) {
@@ -113,7 +113,7 @@ function Portal() {
   if (data === undefined)
     return (
       <p role="status" className="p-10">
-        Opening Eigen…
+        Opening Krowd…
       </p>
     )
   const colleges = data?.colleges ?? []

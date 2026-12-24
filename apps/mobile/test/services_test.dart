@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'package:eigen/models/user_model.dart';
-import 'package:eigen/services/api.dart';
-import 'package:eigen/services/event_service.dart';
+import 'package:krowd/models/user_model.dart';
+import 'package:krowd/services/api.dart';
+import 'package:krowd/services/event_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

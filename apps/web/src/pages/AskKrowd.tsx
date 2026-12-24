@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, Send, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Answer } from '@eigen/contracts'
+import type { Answer } from '@krowd/contracts'
 import { api, message } from '@/lib/api'
 import { when } from '@/lib/catalog'
 
 type Scope = { eventId?: string; campus?: string; category?: string; from?: string; until?: string }
 const suggestions = ['Tech events for pairs', 'What’s open now?', 'Find a concert']
 
-export default function AskEigen({ scope, initial = '' }: { scope: Scope; initial?: string }) {
+export default function AskKrowd({ scope, initial = '' }: { scope: Scope; initial?: string }) {
   const questions = scope.eventId
     ? ['Where is it?', 'Can I join alone?', 'How many seats are left?', 'When does it start?']
     : suggestions
@@ -52,12 +52,12 @@ export default function AskEigen({ scope, initial = '' }: { scope: Scope; initia
     }
   }
   return (
-    <details className="ask-eigen">
+    <details className="ask-krowd">
       <summary>
         <span className="ask-symbol">
           <Sparkles size={18} />
         </span>
-        <strong>Ask Eigen</strong>
+        <strong>Ask Krowd</strong>
         <span className="ask-hint">
           {scope.eventId ? 'Ask about this event' : 'Find events by interest, date or team size'}
         </span>

@@ -23,7 +23,7 @@ export default function Header({
       <div className="shell">
         <Link to="/" className="brand">
           <Asterisk strokeWidth={3.5} />
-          Eigen
+          Krowd
         </Link>
         <nav aria-label="Primary">
           <NavLink to="/">

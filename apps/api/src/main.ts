@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import { Streams } from './streams'
 import { Traffic } from './traffic'
 import { createApp } from './app'

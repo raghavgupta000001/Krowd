@@ -1,4 +1,4 @@
-import { Prisma } from '@eigen/database'
+import { Prisma } from '@krowd/database'
 import type { Database } from './access'
 
 // Also search the category when the student uses a related activity name.

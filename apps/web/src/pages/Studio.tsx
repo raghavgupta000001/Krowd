@@ -1,3 +1,6 @@
+import Forecast from './Forecast'
+import type { EventPlan } from '@krowd/contracts'
+import Planner from './Planner'
 import { useLive } from '@/lib/live'
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -30,16 +33,19 @@ function local(iso?: string | null) {
 }
 function Editor({
   event,
+  draft,
   clubs,
   close,
   change,
 }: {
   event?: Managed
+  draft?: EventPlan['draft']
   clubs: Host[]
   close: () => void
   change: Change
 }) {
-  const [teams, setTeams] = useState((event?.minTeamSize ?? 1) > 1)
+  const initial = event ?? (draft && { ...draft, opensAt: null, closesAt: null })
+  const [teams, setTeams] = useState((initial?.minTeamSize ?? 1) > 1)
   const [step, setStep] = useState(1)
   const [problem, setProblem] = useState('')
   const [review, setReview] = useState({
@@ -103,7 +109,8 @@ function Editor({
       setStep(3)
       return
     }
-    const publish = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish'
+    const publish =
+      !draft && (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish'
     const form = new FormData()
     form.append('event', JSON.stringify({ ...details, published: event?.published || publish }))
     const file = raw.get('poster')
@@ -122,6 +129,12 @@ function Editor({
     <form onSubmit={submit} className="panel stack max-w-2xl mx-auto">
       <p className="eyebrow">Event studio · Step {step} of 3</p>
       <h1>{['Event details', 'Schedule', 'Review event'][step - 1]}</h1>
+      {draft && (
+        <p className="text-sm">
+          Review the suggested details. The venue check only covers the original plan. Save a
+          private draft here and publish it later from Studio.
+        </p>
+      )}
       <div className={step === 1 ? 'stack' : 'hidden'}>
         {event ? (
           <p>
@@ -130,7 +143,7 @@ function Editor({
         ) : (
           <label>
             Host club
-            <select name="clubId" required>
+            <select name="clubId" defaultValue={draft?.clubId} required>
               {clubs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} · {c.organization.name}
@@ -141,11 +154,17 @@ function Editor({
         )}
         <label>
           Title
-          <input name="title" defaultValue={event?.title} required minLength={2} maxLength={100} />
+          <input
+            name="title"
+            defaultValue={initial?.title}
+            required
+            minLength={2}
+            maxLength={100}
+          />
         </label>
         <label>
           Category
-          <select name="category" defaultValue={event?.category}>
+          <select name="category" defaultValue={initial?.category}>
             {categories.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -158,7 +177,7 @@ function Editor({
             className="block w-full border border-slate-300 p-3 rounded-xl"
             rows={5}
             maxLength={5000}
-            defaultValue={event?.description}
+            defaultValue={initial?.description}
           />
         </label>
         <label>
@@ -188,7 +207,7 @@ function Editor({
             name="location"
             required={step === 2}
             maxLength={150}
-            defaultValue={event?.location}
+            defaultValue={initial?.location}
           />
         </label>
         <p className="text-sm">
@@ -203,7 +222,7 @@ function Editor({
                 type="datetime-local"
                 name={key}
                 required={step === 2 && i < 2}
-                defaultValue={local(event?.[key])}
+                defaultValue={local(initial?.[key])}
               />
             </label>
           ))}
@@ -228,7 +247,7 @@ function Editor({
                 required
                 min={2}
                 max={100}
-                defaultValue={Math.max(2, event?.minTeamSize ?? 2)}
+                defaultValue={Math.max(2, initial?.minTeamSize ?? 2)}
               />
             </label>
             <label>
@@ -239,7 +258,7 @@ function Editor({
                 required
                 min={2}
                 max={100}
-                defaultValue={event && event.maxTeamSize > 1 ? event.maxTeamSize : 4}
+                defaultValue={initial && initial.maxTeamSize > 1 ? initial.maxTeamSize : 4}
               />
             </label>
           </div>
@@ -252,7 +271,7 @@ function Editor({
             min={1}
             max={1000000}
             placeholder="Unlimited"
-            defaultValue={event?.capacity ?? ''}
+            defaultValue={initial?.capacity ?? ''}
           />
         </label>
         <p className="text-sm">
@@ -304,7 +323,9 @@ function Editor({
                 Save draft
               </Button>
             )}
-            <Button value="publish">{event?.published ? 'Save changes' : 'Publish event'}</Button>
+            {!draft && (
+              <Button value="publish">{event?.published ? 'Save changes' : 'Publish event'}</Button>
+            )}
           </>
         )}
       </div>
@@ -356,7 +377,7 @@ export default function Studio({ change }: { change: Change }) {
   const [revision, refresh] = useState(0)
   const feed = useLive('/studio', revision)
   const { data, error } = useResource<StudioData>('/studio', revision + feed.revision)
-  const [edit, set] = useState<Managed | 'new'>()
+  const [edit, set] = useState<Managed | 'new' | 'plan' | EventPlan['draft']>()
   const [open, toggle] = useState('')
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p>Loading studio…</p>
@@ -372,10 +393,12 @@ export default function Studio({ change }: { change: Change }) {
     set(undefined)
     refresh(revision + 1)
   }
+  if (edit === 'plan') return <Planner clubs={clubs} review={set} close={close} />
   if (edit)
     return (
       <Editor
-        event={edit === 'new' ? undefined : edit}
+        event={edit !== 'new' && 'id' in edit ? edit : undefined}
+        draft={edit !== 'new' && !('id' in edit) ? edit : undefined}
         clubs={clubs}
         change={change}
         close={close}
@@ -390,7 +413,14 @@ export default function Studio({ change }: { change: Change }) {
     <div className="stack">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1>Event studio</h1>
-        {clubs.length > 0 && <Button onClick={() => set('new')}>Create event</Button>}
+        {clubs.length > 0 && (
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" onClick={() => set('plan')}>
+              Plan an event
+            </Button>
+            <Button onClick={() => set('new')}>Create event</Button>
+          </div>
+        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {Object.entries({
@@ -406,6 +436,16 @@ export default function Studio({ change }: { change: Change }) {
           </div>
         ))}
       </div>
+      <Forecast
+        events={events.filter(
+          (e) =>
+            e.published &&
+            !e.cancelledAt &&
+            !e.archivedAt &&
+            !['Live', 'Completed'].includes(phase(e)) &&
+            clubs.some((c) => c.id === e.clubId),
+        )}
+      />
       {capped.length > 0 && (
         <section className="rounded-2xl text-white bg-[#102c29] p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">

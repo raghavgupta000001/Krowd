@@ -1,3 +1,5 @@
+import { Forecasts } from './forecast'
+import { Planner } from './planner'
 import { LocalAssistant } from './local-assistant'
 import { Assistant } from './assistant'
 import { OperationsController } from './operations'
@@ -22,8 +24,8 @@ import type { Config } from './config'
 import { Controller, Get, HttpStatus, Module, ServiceUnavailableException } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { ApiResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
-import { PrismaClient } from '@eigen/database'
-import type { Health, Readiness } from '@eigen/contracts'
+import { PrismaClient } from '@krowd/database'
+import type { Health, Readiness } from '@krowd/contracts'
 
 @Controller('api/v2')
 class HealthController {
@@ -60,6 +62,8 @@ class HealthController {
 @Module({
   controllers: [
     Assistant,
+    Planner,
+    Forecasts,
     OperationsController,
     Reports,
     Attendance,
@@ -107,7 +111,7 @@ export async function createApp(
     // Cookie-authenticated mutations require a non-simple header. No cross-origin CORS.
     if (
       !['GET', 'HEAD'].includes(req.method) &&
-      req.get('X-Eigen') !== 'web' &&
+      req.get('X-Krowd') !== 'web' &&
       !(
         req.path === '/api/v1/users/login/google' || req.get('authorization')?.startsWith('Bearer ')
       )
@@ -116,7 +120,7 @@ export async function createApp(
     }
     next()
   })
-  const doc = new DocumentBuilder().setTitle('Eigen API').setVersion('2').build()
+  const doc = new DocumentBuilder().setTitle('Krowd API').setVersion('2').build()
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc))
   return app
 }

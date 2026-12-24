@@ -9,7 +9,7 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common'
-import { PrismaClient, type Prisma } from '@eigen/database'
+import { PrismaClient, type Prisma } from '@krowd/database'
 import { z } from 'zod'
 import { rankedEvents } from './search'
 import { categories, discoverable } from './event-input'

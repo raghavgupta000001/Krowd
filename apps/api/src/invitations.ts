@@ -9,7 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common'
-import { PrismaClient, Role, Prisma } from '@eigen/database'
+import { PrismaClient, Role, Prisma } from '@krowd/database'
 import { z } from 'zod'
 import { audit, checkGrant, requireAccess } from './access'
 import { Current, Sessions, type Actor } from './session'

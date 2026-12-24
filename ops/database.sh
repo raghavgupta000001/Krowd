@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local Compose recovery. Never restore over "eigen" or touch another process's test schemas.
+# Local Compose recovery. Never restore over "krowd" or touch another process's test schemas.
 set -eu
 umask 077
 db() {
@@ -17,16 +17,16 @@ case "${1:-}" in
     ')
     mkdir -p backups
     dir=$(mktemp -d "backups/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
-    db pg_dump -U eigen -d "$source_db" -Fc --schema=public > "$dir/partial"
+    db pg_dump -U krowd -d "$source_db" -Fc --schema=public > "$dir/partial"
     db pg_restore --list < "$dir/partial" > /dev/null
-    mv "$dir/partial" "$dir/eigen.dump"
-    (cd "$dir" && sha256sum eigen.dump > SHA256SUMS)
+    mv "$dir/partial" "$dir/krowd.dump"
+    (cd "$dir" && sha256sum krowd.dump > SHA256SUMS)
     echo "$dir"
     exit
     ;;
   verify|restore)
     dir=${2:?Provide the backup directory}
-    (cd "$dir" && test "$(sha256sum eigen.dump)" = "$(cat SHA256SUMS)") || {
+    (cd "$dir" && test "$(sha256sum krowd.dump)" = "$(cat SHA256SUMS)") || {
       echo "Backup is incomplete or damaged" >&2
       exit 1
     }
@@ -37,18 +37,18 @@ case "${1:-}" in
     ;;
 esac
 
-target=eigen_recovery_$(node -p "crypto.randomUUID().replaceAll('-', '')")
-db createdb -U eigen -T template0 "$target"
+target=krowd_recovery_$(node -p "crypto.randomUUID().replaceAll('-', '')")
+db createdb -U krowd -T template0 "$target"
 # Install the cleanup trap only after creating a brand new database.
 cleanup() {
-  db dropdb -U eigen "$target"
+  db dropdb -U krowd "$target"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 # The schema-scoped dump creates public. Remove the empty template copy first.
-db psql -qX -v ON_ERROR_STOP=1 -U eigen -d "$target" -c "DROP SCHEMA public"
-db pg_restore -U eigen -d "$target" --single-transaction --no-owner --no-privileges < "$dir/eigen.dump"
-db psql -qX -v ON_ERROR_STOP=1 -U eigen -d "$target" >&2 <<'SQL'
+db psql -qX -v ON_ERROR_STOP=1 -U krowd -d "$target" -c "DROP SCHEMA public"
+db pg_restore -U krowd -d "$target" --single-transaction --no-owner --no-privileges < "$dir/krowd.dump"
+db psql -qX -v ON_ERROR_STOP=1 -U krowd -d "$target" >&2 <<'SQL'
 BEGIN;
 -- A restored session might have been revoked since the backup.
 DELETE FROM "Session";

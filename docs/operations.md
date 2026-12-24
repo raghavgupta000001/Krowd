@@ -1,8 +1,8 @@
-# Operating Eigen locally
+# Operating Krowd locally
 
 ## Read the dashboard
 
-Sign in as **Platform owner**, open the account menu and select **Operations**. The local [demo](../README.md#try-eigen-without-google) supports this role. The owner-only endpoint is `GET /api/v2/operations`. A college admin cannot inspect other colleges' traffic.
+Sign in as **Platform owner**, open the account menu and select **Operations**. The local [demo](development.md#try-krowd-without-google) supports this role. The owner-only endpoint is `GET /api/v2/operations`. A college admin cannot inspect other colleges' traffic.
 
 - Five one-minute counters cover the current minute and the previous four. They reset on API restart. Requests include 4xx responses. Slow responses took at least one second. Failures are HTTP 5xx. Rate limits are HTTP 429. Aborted requests closed early. Some categories overlap.
 - Counts belong to the API process answering the request. Completed requests exclude probes, the operations endpoint and event streams. Active requests include streams. A load balancer may return different processes on successive polls.
@@ -55,7 +55,7 @@ restored=$(./ops/database.sh restore "$backup")
 echo "$restored"
 ```
 
-The restored database clears sessions to avoid reactivating revoked credentials. It marks stored live revisions pending. For a deliberate cutover, set `EIGEN_DATABASE` and `LIVE_SCOPE` in the root `.env` to the printed database name. A fresh scope separates Kafka and Redis data from the old timeline. Recreate both containers and verify service health.
+The restored database clears sessions to avoid reactivating revoked credentials. It marks stored live revisions pending. For a deliberate cutover, set `KROWD_DATABASE` and `LIVE_SCOPE` in the root `.env` to the printed database name. A fresh scope separates Kafka and Redis data from the old timeline. Recreate both containers and verify service health.
 
 ```sh
 docker compose up -d --force-recreate --wait api web
@@ -66,6 +66,6 @@ Sign in again, verify the roster and test an entry and exit on a test event. Kee
 
 ## Repeat failure drills
 
-After [building the workspace](../README.md#work-on-the-code), run `node tests/recovery.cjs`. Temporary loopback proxies isolate one API's connections. The test starts with Kafka bootstrap blocked, disconnects Redis during registration and interrupts PostgreSQL access. It verifies that the pending update reaches the dashboard, seat limits hold, readiness recovers and a replay creates no duplicate. It leaves the shared services running.
+After [building the workspace](development.md#work-on-the-code), run `node tests/recovery.cjs`. Temporary loopback proxies isolate one API's connections. The test starts with Kafka bootstrap blocked, disconnects Redis during registration and interrupts PostgreSQL access. It verifies that the pending update reaches the dashboard, seat limits hold, readiness recovers and a replay creates no duplicate. It leaves the shared services running.
 
 See [load measurements](flash.md#reproduce-the-load-test) for the separate burst and scanner tests.

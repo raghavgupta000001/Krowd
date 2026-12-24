@@ -1,5 +1,5 @@
 {
-  "name": "@eigen/api",
+  "name": "@krowd/api",
   "private": true,
   "scripts": {
     "build": "tsc",
@@ -8,8 +8,8 @@
     "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
-    "@eigen/contracts": "workspace:*",
-    "@eigen/database": "workspace:*",
+    "@krowd/contracts": "workspace:*",
+    "@krowd/database": "workspace:*",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",

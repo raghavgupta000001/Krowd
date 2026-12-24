@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 export default function Shortcuts({ studio, manage }: { studio?: boolean; manage?: boolean }) {
-  const [dark, setDark] = useState(() => localStorage.getItem('eigen-theme') === 'dark')
+  const [dark, setDark] = useState(() => localStorage.getItem('krowd-theme') === 'dark')
   const [term, setTerm] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   useEffect(() => {
     document.documentElement.classList.toggle('night', dark)
-    localStorage.setItem('eigen-theme', dark ? 'dark' : 'light')
+    localStorage.setItem('krowd-theme', dark ? 'dark' : 'light')
     return () => document.documentElement.classList.remove('night')
   }, [dark])
   useEffect(() => {

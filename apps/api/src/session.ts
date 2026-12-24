@@ -6,7 +6,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common'
-import { PrismaClient, type User } from '@eigen/database'
+import { PrismaClient, type User } from '@krowd/database'
 import { createHash, randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import jwt from 'jsonwebtoken'
@@ -48,7 +48,7 @@ export class Sessions implements CanActivate {
   private sign(id: string, mobile = false) {
     return jwt.sign({ sid: id }, this.secret, {
       algorithm: 'HS256',
-      issuer: 'eigen',
+      issuer: 'krowd',
       expiresIn: mobile ? sessionSeconds : accessSeconds,
     })
   }
@@ -123,7 +123,7 @@ export class Sessions implements CanActivate {
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? req.cookies.access
     let sessionId: string
     try {
-      const claims = jwt.verify(token, this.secret, { algorithms: ['HS256'], issuer: 'eigen' })
+      const claims = jwt.verify(token, this.secret, { algorithms: ['HS256'], issuer: 'krowd' })
       if (typeof claims === 'string' || typeof claims.sid !== 'string') throw new Error()
       sessionId = claims.sid
     } catch {

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res, UseGuards } from '@nestjs/common'
-import { PrismaClient } from '@eigen/database'
+import { PrismaClient } from '@krowd/database'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { Current, Sessions, type Actor } from './session'

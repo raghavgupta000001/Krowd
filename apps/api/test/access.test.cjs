@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const request = require('supertest')
-const { PrismaClient } = require('@eigen/database')
+const { PrismaClient } = require('@krowd/database')
 const { createApp } = require('../dist/app')
 const { readConfig } = require('../dist/config')
 
@@ -42,7 +42,7 @@ test(
     await app.init()
     t.after(() => app.close())
     const server = app.getHttpServer()
-    const agent = () => request.agent(server).set('X-Eigen', 'web')
+    const agent = () => request.agent(server).set('X-Krowd', 'web')
     const login = async (googleToken) => {
       const client = agent()
       const response = await client.post('/api/v2/auth/google').send({ googleToken }).expect(200)
@@ -146,6 +146,71 @@ test(
         .send(details)
         .expect(201)
     ).body.id
+    await t.test('planning reads the host calendar without saving or publishing', async () => {
+      const route = v + '/clubs/' + ca + '/plan'
+      const brief = {
+        brief: 'A group sketch workshop',
+        location: 'lab',
+        startsAt: details.startsAt,
+        minutes: 30,
+        capacity: 31,
+        teamSize: 3,
+        useModel: true,
+      }
+      await agent().post(route).send(brief).expect(401)
+      await visitor.post(route).send(brief).expect(403)
+      await staff
+        .post(v + '/clubs/' + cb + '/plan')
+        .send(brief)
+        .expect(403)
+      for (const invalid of [
+        { capacity: 2 },
+        { startsAt: new Date(0) },
+        { published: true },
+        { minutes: 0 },
+      ])
+        await staff
+          .post(route)
+          .send({ ...brief, ...invalid })
+          .expect(400)
+      const before = await db.event.count()
+      const { body } = await staff.post(route).send(brief).expect(200)
+      assert.equal(body.writer, 'fallback')
+      assert.deepEqual(body.venue, { status: 'overlap', alternative: details.endsAt.toISOString() })
+      assert.equal(body.draft.published, undefined)
+      assert.equal(body.draft.minTeamSize, 3)
+      assert.ok(body.checklist.some((item) => item.includes('10 teams')))
+      assert.equal(await db.event.count(), before)
+      const other = await db.club.create({ data: { name: 'Other club', organizationId: a } })
+      const hidden = await db.event.create({
+        data: {
+          ...details,
+          title: 'Hidden draft',
+          clubId: other.id,
+          location: 'Hall',
+          published: false,
+        },
+      })
+      try {
+        const check = async () =>
+          (
+            await staff
+              .post(route)
+              .send({ ...brief, location: 'Hall' })
+              .expect(200)
+          ).body.venue
+        assert.equal((await check()).status, 'clear')
+        await db.event.update({ where: { id: hidden.id }, data: { published: true } })
+        assert.equal((await check()).status, 'overlap')
+        await db.event.update({ where: { id: hidden.id }, data: { clubId: cb } })
+        assert.equal((await check()).status, 'clear')
+        await db.event.update({ where: { id: hidden.id }, data: { clubId: ca, published: false } })
+        assert.equal((await check()).status, 'overlap')
+      } finally {
+        await db.event.delete({ where: { id: hidden.id } })
+        await db.club.delete({ where: { id: other.id } })
+      }
+    })
     await accept(
       visitor,
       (
@@ -349,6 +414,18 @@ test(
       ca,
       details,
       login,
+    })
+
+    await require('./forecast.cjs')(t, {
+      db,
+      agent,
+      staff,
+      admin,
+      owner,
+      visitor,
+      volunteer,
+      cb,
+      a,
     })
 
     const pending = await invite(admin, 'guest', 'PARTICIPANT')
