@@ -1,4 +1,4 @@
-import 'package:eigen/screens/main_screen.dart';
+import 'package:krowd/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../models/user_model.dart';
@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Text(
-                'EIGEN CHECK-IN',
+                'KROWD CHECK-IN',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,

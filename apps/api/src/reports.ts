@@ -8,7 +8,7 @@ import {
   UseGuards,
   NotFoundException,
 } from '@nestjs/common'
-import { PrismaClient, type Prisma } from '@eigen/database'
+import { PrismaClient, type Prisma } from '@krowd/database'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
 import { audit, eventStaff } from './access'

@@ -37,7 +37,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
     /^\/events\/[^/]+\/(join|registration|team|scan|attendance\/manual)$/.test(path)
   const headers = {
     ...(retryable ? { 'Idempotency-Key': crypto.randomUUID() } : {}),
-    'X-Eigen': 'web',
+    'X-Krowd': 'web',
     ...(data instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
   }
   const sendOnce = () =>
@@ -81,6 +81,6 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
 }
 
 export function message(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Could not reach Eigen. Try again.'
+  return error instanceof ApiError ? error.message : 'Could not reach Krowd. Try again.'
 }
 export const roleName = (role: string) => role.toLowerCase().replaceAll('_', ' ')

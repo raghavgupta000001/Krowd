@@ -1,6 +1,19 @@
-# Eigen mobile
+# Krowd mobile
 
 The Flutter app lets staff view assigned events, check the roster and scan people in and out. Organizers can export a PDF roster. Students can show their account QR from the profile. Each team member checks in individually.
+
+## Offline Android preview
+
+The separate `lib/preview.dart` entry point opens the same event roster screen with five fictional attendees. Tap **Try in**, choose a pass and check **Inside**. Use **Try out** and check **Exited**. Restart the app to reset. The preview simulates a scan without using a camera, account or server.
+
+To build the preview from this directory with the Flutter and Android SDKs installed, run these commands.
+
+```sh
+flutter pub get
+flutter build apk --release --target-platform android-arm64 --split-per-abi -t lib/preview.dart
+```
+
+The output is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. This ARM64 preview uses the development signing key and a separate application ID ending in `.preview`. Keep production signing keys outside the repository. Use the normal `lib/main.dart` entry point for real accounts, QR scanning and server-backed attendance.
 
 ## Run on an Android emulator
 
@@ -16,17 +29,17 @@ flutter run
 Android debug builds use `http://10.0.2.2:3100/api/v1` to reach the development machine. Other debug targets default to `http://127.0.0.1:3100/api/v1`. On a physical phone, provide an HTTPS address reachable from the phone. Include the `/api/v1` suffix.
 
 ```sh
-flutter run --dart-define=EIGEN_API_BASE=https://your-host.example/api/v1 \
+flutter run --dart-define=KROWD_API_BASE=https://your-host.example/api/v1 \
   --dart-define=GOOGLE_CLIENT_ID=your-web-client-id
 ```
 
 Use the same Google web client ID as the API. Register the Android application ID and signing certificate with your Google project. For iOS, configure the native Google client and URL scheme. Allow camera access for scanning. Staff need an event assignment or an admin role covering the event.
 
-Profile and release builds require an explicit HTTPS API. Before distributing the Android app, replace the example application ID and development signing configuration. Verify Google login and camera scanning on a physical device. The repository does not provision a hosted backend.
+Profile and release builds require an explicit HTTPS API. Before distributing the Android app, confirm the application ID and replace the development signing configuration. Verify Google login and camera scanning on a physical device. The repository does not provision a hosted backend.
 
 ## Test without Google
 
-Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../README.md#try-eigen-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
+Run `flutter analyze` and `flutter test` from this directory for the offline checks. To include both live tests, run `flutter pub get` here and follow the [local demo setup](../../docs/development.md#try-krowd-without-google) through the build step. Leave port 5190 free. From the repository root, run the same command as CI.
 
 ```sh
 node tests/local-demo.cjs --test-mobile

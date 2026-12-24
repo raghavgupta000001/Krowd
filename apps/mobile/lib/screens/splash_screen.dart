@@ -1,4 +1,4 @@
-import 'package:eigen/screens/main_screen.dart';
+import 'package:krowd/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -66,7 +66,7 @@ class _SplashScreenState extends State<SplashScreen> {
           curve: Curves.easeOutBack,
           builder: (BuildContext context, double size, Widget? child) {
             return Image.asset(
-              'assets/images/techknow_logo.jpeg', // Or 'techknow_logo.jpeg' depending on your setup!
+              'assets/images/krowd.png',
               width: size,
             );
           },

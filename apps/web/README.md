@@ -1,4 +1,4 @@
-# Eigen web
+# Krowd web
 
 Follow the [workspace setup](../../README.md) first. Vite proxies /api to NestJS. Override API_PROXY_TARGET to change the target during host development.
 

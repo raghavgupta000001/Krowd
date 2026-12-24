@@ -1,6 +1,6 @@
 import { markChanged } from './outbox'
 import { BadRequestException, ConflictException } from '@nestjs/common'
-import { PrismaClient, type Prisma } from '@eigen/database'
+import { PrismaClient, type Prisma } from '@krowd/database'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { parse } from './input'

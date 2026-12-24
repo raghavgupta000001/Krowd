@@ -1,4 +1,4 @@
-name: Phase checks
+name: Krowd checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
       - run: docker compose up -d --wait db redis kafka
       - run: corepack pnpm test
         env:
-          TEST_DATABASE_URL: postgresql://eigen:eigen_dev@127.0.0.1:55432/eigen
+          TEST_DATABASE_URL: postgresql://krowd:krowd_dev@127.0.0.1:55432/krowd
       - name: Recover after database, Redis and Kafka connection failures
         run: node tests/recovery.cjs
       - name: Verify a PostgreSQL backup in isolated databases
@@ -28,6 +28,10 @@ jobs:
         run: node tests/flash.cjs 40 24 8
       - run: docker compose up --build -d --wait --wait-timeout 120
       - run: ./tests/smoke.sh
+      - name: Verify the isolated sharing gateway without opening a tunnel
+        run: ./ops/share.sh up && node tests/share.cjs
+      - if: always()
+        run: if [ -f .krowd/share.env ]; then ./ops/share.sh down; fi
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'

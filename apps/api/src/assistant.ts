@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common'
-import { PrismaClient, type Prisma } from '@eigen/database'
-import type { Answer } from '@eigen/contracts'
+import { PrismaClient, type Prisma } from '@krowd/database'
+import type { Answer } from '@krowd/contracts'
 import { z } from 'zod'
 import { categories, discoverable } from './event-input'
 import { parse } from './input'

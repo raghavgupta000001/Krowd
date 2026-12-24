@@ -1,4 +1,4 @@
-import AskEigen from './AskEigen'
+import AskKrowd from './AskKrowd'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -299,7 +299,7 @@ export default function Events({ reader }: { reader: Reader }) {
             <button onClick={clear}>Reset</button>
           </div>
         )}
-        <AskEigen key={JSON.stringify([scope, query])} scope={scope} initial={query} />
+        <AskKrowd key={JSON.stringify([scope, query])} scope={scope} initial={query} />
         {error ? (
           <p role="alert">{error}</p>
         ) : !data ? (

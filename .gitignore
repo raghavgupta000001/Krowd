@@ -10,3 +10,8 @@ coverage/
 
 /backups/
 *.dump
+/.krowd/
+
+.vite/
+/legacy/express-api/public/temp/
+/Krowd.zip

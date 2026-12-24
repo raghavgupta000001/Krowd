@@ -1,5 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, BadRequestException } from '@nestjs/common'
-import { Prisma } from '@eigen/database'
+import { Prisma } from '@krowd/database'
 import type { Response } from 'express'
 import { z } from 'zod'
 

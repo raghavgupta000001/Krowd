@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common'
-import { type Prisma, type Role } from '@eigen/database'
+import { type Prisma, type Role } from '@krowd/database'
 import type { Actor } from './session'
 
 export type Principal = Pick<Actor, 'superAdmin'> & { user: { id: string } }

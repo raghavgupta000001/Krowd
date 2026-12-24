@@ -638,7 +638,7 @@
   }
 }
 
-.ask-eigen {
+.ask-krowd {
   margin: 18px 0 24px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--green) 10%, transparent);
@@ -646,27 +646,27 @@
   font-size: 14px;
   color: var(--ink);
 }
-.ask-eigen summary,
-.ask-eigen form,
+.ask-krowd summary,
+.ask-krowd form,
 .ask-source {
   display: flex;
   gap: 12px;
   align-items: center;
 }
-.ask-eigen summary {
+.ask-krowd summary {
   padding: 14px 18px;
   cursor: pointer;
   list-style: none;
 }
-.ask-eigen summary::-webkit-details-marker {
+.ask-krowd summary::-webkit-details-marker {
   display: none;
 }
-.ask-eigen[open] summary > svg {
+.ask-krowd[open] summary > svg {
   transform: rotate(180deg);
 }
 .ask-symbol,
 .ask-index,
-.ask-eigen form button {
+.ask-krowd form button {
   display: grid;
   flex-shrink: 0;
   place-items: center;
@@ -677,34 +677,34 @@
   color: var(--green);
   font-weight: 800;
 }
-.ask-eigen form,
+.ask-krowd form,
 .ask-source,
 .ask-chip {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: white;
 }
-.night :is(.ask-eigen form, .ask-source, .ask-chip) {
+.night :is(.ask-krowd form, .ask-source, .ask-chip) {
   background: #182524;
 }
-.ask-eigen form {
+.ask-krowd form {
   padding: 7px 8px 7px 16px;
 }
-.ask-eigen form:focus-within {
+.ask-krowd form:focus-within {
   outline: 2px solid #67a03a;
 }
-.ask-eigen form input {
+.ask-krowd form input {
   outline: none;
   flex: 1;
   min-width: 0;
   background: transparent;
 }
-.ask-eigen form button,
+.ask-krowd form button,
 .ask-index {
   color: #102c29;
   background: var(--green);
 }
-.ask-eigen button:disabled {
+.ask-krowd button:disabled {
   opacity: 0.6;
 }
 .ask-source {
