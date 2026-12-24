@@ -10,7 +10,17 @@ stack() {
 }
 check() {
   curl -fsS --max-time 10 "$base/api/v2/ready" | grep -q '"status":"ready"'
-  curl -fsS --max-time 10 "$base/api/v2/health/live" | grep -q '"live":true'
+  # API readiness only checks PostgreSQL. Kafka may still be joining its group.
+  attempts=0
+  until curl -fsS --max-time 3 "$base/api/v2/health/live" | grep -q '"live":true'; do
+    attempts=$((attempts+1))
+    if [ "$attempts" -ge 30 ]; then
+      echo "Live updates unavailable. Inspect ./ops/share.sh logs before sharing." >&2
+      exit 1
+    fi
+    if [ "$attempts" -eq 1 ]; then echo "Waiting for Redis and Kafka…"; fi
+    sleep 1
+  done
   curl -fsS --max-time 10 "$base/dashboard" | grep -q '/assets/index-'
   for path in /demo /demo.js /api/docs-json /preview /src/main.tsx; do
     [ "$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$base$path")" = 404 ] || {
