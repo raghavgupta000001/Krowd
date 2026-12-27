@@ -21,6 +21,8 @@ jobs:
       - uses: ./.github/actions/workspace
       - run: corepack pnpm lint
       - run: corepack pnpm format:check
+      - name: Validate Atlas scripts and render stable and drill charts
+        run: ./tests/atlas/chart.sh
       - run: corepack pnpm --filter @krowd/web... build
       - name: Test browser API requests
         working-directory: apps/web

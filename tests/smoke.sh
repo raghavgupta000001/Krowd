@@ -8,7 +8,11 @@ check() {
   }
 }
 check / '<div id="root">'
-check /preview '<div id="root">'
+if [ "${KROWD_STATIC_GATEWAY:-0}" = 1 ]; then
+  [ "$(curl -sS -o /dev/null -w "%{http_code}" "$web/preview")" = 404 ]
+else
+  check /preview '<div id="root">'
+fi
 check /api/v2/health '"status":"ok"'
 check /api/v2/ready '"status":"ready"'
 check /api/v2/auth/config '"clientId"'
