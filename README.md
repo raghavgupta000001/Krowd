@@ -41,6 +41,7 @@ Both recordings use the running app with fictional accounts and sample events. T
 | Registration opens across campuses | [Surge](docs/event-day.md#surge) uses Go, gRPC and Redis to share a waiting room across API replicas. Students can see their queue position while PostgreSQL protects the last seat. |
 | The gate loses Wi-Fi | [Edge](docs/event-day.md#edge) verifies signed passes in Flutter, queues scans on the phone and flags conflicts when the gate reconnects. |
 | Organizers need to diagnose a slowdown | [Pulse](docs/event-day.md#pulse) connects API latency, Kafka lag and gate conflicts in Grafana. A trace follows a request from NestJS into Go. |
+| A release breaks during registration | [Atlas](docs/atlas.md) uses Traefik and Argo Rollouts to shift API traffic gradually. In a local drill, Prometheus detected a faulty release at 10% traffic and Rollouts restored the stable version. |
 
 In a [local test with 48 concurrent clients](docs/event-day.md#load-and-recovery-tests), **10,000 registrations** filled **2,500 seats** and put **7,500** people on the waitlist. There were **zero oversold seats** and 10,019 retries. Registration p95 including retries was 2.71 seconds.
 
@@ -57,6 +58,7 @@ Open **[Krowd on localhost](http://127.0.0.1:5280/dashboard)**. Try **Ask Krowd 
 | To try | How |
 | --- | --- |
 | Two API replicas, Surge and monitoring | Follow the [event-day setup](docs/event-day.md#start-the-stack) to open Krowd and Grafana locally and verify the stack. |
+| Kubernetes autoscaling and rollback | [Start Atlas](docs/atlas.md#start-the-demo) with `./ops/atlas.sh up` on Linux x86-64. It uses a separate local cluster on port 5380. |
 | Student, club admin or volunteer | Follow the [local account demo](docs/development.md#try-krowd-without-google). It runs on a separate loopback port with a temporary database schema. |
 | Copilot with sample history | [Run the Copilot demo](docs/copilot.md#try-it-locally), choose **Club admin → Studio → Krowd Copilot** and ask what happens if one gate closes. Local Qwen is optional. |
 | A forecast with sample history | Start the account demo [with the forecast fixture](docs/forecast.md#try-it-locally), choose **Club admin** and select **Prototype Lab** in Studio. |
