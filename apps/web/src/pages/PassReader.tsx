@@ -92,7 +92,7 @@ export default function PassReader({ submit, busy }: { submit: Submit; busy: boo
   const file = useRef<HTMLInputElement>(null)
   const accept = (text?: string) => {
     open(false)
-    if (!text || !valid.test(text))
+    if (!text || (!valid.test(text) && !/^K1\.[a-f0-9-]{36}\.[a-f0-9-]{36}\.[\w-]{86}$/.test(text)))
       return fail('No valid pass found. Try a clearer QR image or enter the pass code.')
     fail('')
     set('')
@@ -197,7 +197,7 @@ export default function PassReader({ submit, busy }: { submit: Submit; busy: boo
                 value={code}
                 onChange={(e) => set(e.target.value)}
                 required
-                maxLength={40}
+                maxLength={200}
                 placeholder="Paste pass code"
               />
             </label>

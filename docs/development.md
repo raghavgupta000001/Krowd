@@ -188,6 +188,14 @@ node tests/flash.cjs 120 48 8
 
 The tests exercise the compiled API. The integration test runs migrations in a disposable schema and injects a simulated Google verifier into the test process. It skips when TEST_DATABASE_URL is absent. Use a development database only. CI also starts the full stack and runs the smoke checks through the web proxy.
 
+## Run checks on GitHub
+
+[Krowd checks](https://github.com/raghavgupta000001/Krowd/actions/workflows/checks.yml) runs on pushes and pull requests. To check a branch without a new commit, open **Actions → Krowd checks → Run workflow**, select the branch and click **Run workflow**. This manual trigger is called `workflow_dispatch`. Starting a newer run for the same trigger and branch cancels the older run.
+
+Three jobs run in parallel on separate machines. The web job checks code style, builds the client, tests browser requests and verifies both Docker gateways. The API job tests PostgreSQL integration, recovery, backup restoration and flash registration. It also runs the Go tests, exercises two API instances sharing Surge and interrupts the waiting room’s Redis connection. The larger [load tests and Pulse checks](event-day.md) run separately on a development machine. The Flutter job analyzes the app and tests check-in against a temporary API and database schema.
+
+Open the run summary to download the **web-tests** and **api-tests** JUnit XML files or the **flutter-tests** JSON event log. Reports are kept for seven days when the test runner produces them. Build errors and infrastructure failures appear in the job logs. These checks never deploy the app or open a public tunnel.
+
 ## Application boundaries
 
 - apps/web and apps/api contain the React and NestJS apps. Shared types and Prisma live under packages.

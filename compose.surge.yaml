@@ -1,0 +1,15 @@
+services:
+  surge:
+    build: ./services/surge
+    environment:
+      LISTEN: 0.0.0.0:50051
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+  api:
+    environment:
+      SURGE_ADDR: surge:50051
+    depends_on:
+      surge:
+        condition: service_started

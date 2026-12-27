@@ -9,8 +9,17 @@ const environment = z.object({
     .default('1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com'),
   JWT_SECRET: z.string().min(32).optional(),
   SUPER_ADMIN_SUB: z.string().min(1).optional(),
+  PULSE_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  PULSE_BIND: z.enum(['127.0.0.1', '0.0.0.0']).default('127.0.0.1'),
+  PULSE_TRACES: z.url({ protocol: /^https?$/ }).optional(),
+  PULSE_LOKI: z.url({ protocol: /^https?$/ }).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   OLLAMA_ORIGIN: z.enum(['http://127.0.0.1:11434', 'http://host.docker.internal:11434']).optional(),
+  EDGE_SIGNING_KEY: z.string().optional(),
+  SURGE_ADDR: z
+    .string()
+    .regex(/^[a-zA-Z0-9.-]+:[0-9]{1,5}$/)
+    .optional(),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   KAFKA_BROKER: z
     .string()

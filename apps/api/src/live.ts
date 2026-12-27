@@ -44,6 +44,12 @@ export class LiveUpdates {
   private subscriber?: Redis
   private closing = false
   private worker?: Promise<void>
+  private committedLag?: { value: number; at: number }
+  lag() {
+    return this.committedLag && this.status().kafka && Date.now() - this.committedLag.at < 45000
+      ? this.committedLag.value
+      : null
+  }
   private heartbeat = 0
   private relaying = false
   private subscribed = false
@@ -110,6 +116,30 @@ export class LiveUpdates {
       const producer = kafka.producer({ createPartitioner: Partitioners.DefaultPartitioner })
       const consumer = kafka.consumer({ groupId: topic + '.dashboard', maxWaitTimeInMs: 1000 })
       let crashed = false
+      let measuring = false
+      const sample = async () => {
+        if (measuring || this.closing) return
+        measuring = true
+        try {
+          const [heads, groups] = await Promise.all([
+            admin.fetchTopicOffsets(topic),
+            admin.fetchOffsets({ groupId: topic + '.dashboard', topics: [topic] }),
+          ])
+          const offsets = new Map(groups[0]?.partitions.map((p) => [p.partition, Number(p.offset)]))
+          const value = heads.reduce(
+            (sum, p) =>
+              sum +
+              Math.max(0, Number(p.high) - Math.max(Number(p.low), offsets.get(p.partition) ?? 0)),
+            0,
+          )
+          this.committedLag = { value, at: Date.now() }
+        } catch {
+          this.committedLag = undefined
+        } finally {
+          measuring = false
+        }
+      }
+      let timer: NodeJS.Timeout | undefined
       const alive = () => {
         this.heartbeat = Date.now()
       }
@@ -125,7 +155,8 @@ export class LiveUpdates {
           topics: [{ topic, numPartitions: 3, replicationFactor: 1 }],
           waitForLeaders: true,
         })
-        await admin.disconnect()
+        timer = setInterval(() => void sample(), 15000)
+        timer.unref()
         await producer.connect()
         await consumer.connect()
         await consumer.subscribe({ topic, fromBeginning: true })
@@ -148,6 +179,7 @@ export class LiveUpdates {
             throw Error('Stopping live updates')
           },
         })
+        void sample()
         while (!this.closing && !crashed) {
           await flushChanges(this.db, async (batch) => {
             await producer.send({
@@ -162,6 +194,8 @@ export class LiveUpdates {
       } catch {
         if (!this.closing) this.logger.warn('Live updates paused. Retrying the outbox.')
       } finally {
+        clearInterval(timer)
+        this.committedLag = undefined
         this.relaying = false
         this.heartbeat = 0
         await Promise.allSettled([admin.disconnect(), producer.disconnect(), consumer.disconnect()])

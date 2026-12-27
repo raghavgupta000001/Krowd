@@ -1,13 +1,16 @@
 import 'reflect-metadata'
 import { PrismaClient } from '@krowd/database'
 import { Streams } from './streams'
+import { LiveUpdates } from './live'
 import { Traffic } from './traffic'
 import { createApp } from './app'
 import { readConfig } from './config'
 
 async function main() {
   const config = readConfig(process.env)
-  const app = await createApp(new PrismaClient({ datasourceUrl: config.DATABASE_URL }), config)
+  const db = new PrismaClient({ datasourceUrl: config.DATABASE_URL })
+  const app = await createApp(db, config)
+  await app.get(Traffic).pulse.listen(config, app.get(LiveUpdates), db)
   const server = await app.listen(config.PORT, '0.0.0.0')
   server.headersTimeout = 15000
   server.requestTimeout = 30000

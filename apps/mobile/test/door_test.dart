@@ -1,5 +1,12 @@
 // Run only against tests/local-demo.cjs. Identity fixtures never reach the production API.
+import 'dart:ffi';
+import 'dart:io';
+import 'package:sqlite3/open.dart';
 import 'dart:convert';
+import 'package:cryptography/cryptography.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:krowd/services/edge.dart';
+import 'package:uuid/uuid.dart';
 import 'package:krowd/services/api.dart';
 import 'package:krowd/services/auth_service.dart';
 import 'package:krowd/services/event_service.dart';
@@ -31,6 +38,11 @@ void main() {
         headers: headers,
       );
       final pass = jsonDecode(status.body)['passId'] as String;
+      final signed = jsonDecode(status.body)['signedPass'] as String;
+      await expectLater(
+        const KrowdApi().send('events/${event.id}/edge'),
+        throwsA(isA<ApiFailure>()),
+      );
       await MobileSession.storage.write(
         key: MobileSession.key,
         value: jsonEncode(volunteer),
@@ -38,7 +50,44 @@ void main() {
       final roster = await events.fetchAttendees(event.id);
       expect(roster.canExport, isFalse);
       expect(roster.people.single.name, attendee.name);
-      await events.submitScan(event.id, pass, 'IN');
+      sqfliteFfiInit();
+      if (Platform.isLinux) {
+        open.overrideFor(
+          OperatingSystem.linux,
+          () => DynamicLibrary.open('libsqlite3.so.0'),
+        );
+      }
+      final database = await databaseFactoryFfiNoIsolate.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(version: 1, onCreate: EdgeStore.schema),
+      );
+      addTearDown(database.close);
+      final key = await AesGcm.with256bits().newSecretKey();
+      EdgeStore device(String owner) =>
+          EdgeStore(database, owner, const Uuid().v4(), key, const KrowdApi());
+      final a = device('a'), b = device('b');
+      await a.prepare(event.id, 'North');
+      await b.prepare(event.id, 'South');
+      await expectLater(
+        a.scan(event.id, pass, 'IN'),
+        throwsA(isA<ApiFailure>()),
+      );
+      await expectLater(
+        a.scan(event.id, signed.replaceFirst(pass, const Uuid().v4()), 'IN'),
+        throwsA(isA<ApiFailure>()),
+      );
+      await a.scan(event.id, signed, 'IN');
+      await expectLater(
+        a.scan(event.id, signed, 'IN'),
+        throwsA(isA<ApiFailure>()),
+      );
+      await b.scan(event.id, signed, 'IN');
+      await b.scan(event.id, signed, 'OUT');
+      expect((await device('a').events()).single['pending'], 1);
+      await a.sync();
+      await b.sync();
+      expect((await b.conflicts(event.id)).length, 2);
+      expect((await a.events()).single['pending'], 0);
       expect(
         (await events.fetchAttendees(event.id)).withStatus('IN').length,
         1,

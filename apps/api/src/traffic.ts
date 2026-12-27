@@ -1,3 +1,4 @@
+import { Pulse } from './pulse'
 import { Injectable, Logger } from '@nestjs/common'
 import { setTimeout as pause } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
@@ -10,6 +11,10 @@ function bucket(minute: number) {
 // Fixed storage per process regardless of how many students or events are active.
 @Injectable()
 export class Traffic {
+  readonly pulse = new Pulse()
+  onModuleDestroy() {
+    return this.pulse.close()
+  }
   private readonly logger = new Logger('Traffic')
   private readonly minutes = Array.from({ length: 5 }, () => bucket(-1))
   private active = 0
@@ -24,6 +29,7 @@ export class Traffic {
 
   record(status: number, elapsed: number, now = Date.now()) {
     const minute = Math.floor(now / 60000)
+    this.pulse.record(status, elapsed, now)
     const index = minute % this.minutes.length
     if (this.minutes[index]?.minute !== minute) this.minutes[index] = bucket(minute)
     const current = this.minutes[index]!
@@ -53,10 +59,14 @@ export class Traffic {
       return
     }
     const start = performance.now()
+    const span = this.pulse.start(requestId)
+    res.locals.trace = span
     this.active++
     res.once('close', () => {
       this.active--
       const status = res.writableFinished ? res.statusCode : 0
+      const route = typeof req.route?.path === 'string' ? req.route.path : 'unmatched'
+      this.pulse.finish(span, status, route, req.method)
       // Exclude infrastructure probes and long-lived event streams from latency measurements.
       if (
         ['/api/v2/health', '/api/v2/ready', '/api/v2/health/live', '/api/v2/operations'].includes(
@@ -69,8 +79,16 @@ export class Traffic {
       this.record(status, elapsed)
       if (status >= 500 || elapsed >= 1000) {
         // The matched route is a server-defined template. Never include the URL, cookies or payload.
-        const route = typeof req.route?.path === 'string' ? req.route.path : 'unmatched'
-        this.logger.warn(JSON.stringify({ requestId, method: req.method, route, status, elapsed }))
+        const line = JSON.stringify({
+          requestId,
+          traceId: span?.spanContext().traceId,
+          method: req.method,
+          route,
+          status,
+          elapsed,
+        })
+        this.logger.warn(line)
+        this.pulse.log(line)
       }
     })
     next()

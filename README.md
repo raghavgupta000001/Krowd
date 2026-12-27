@@ -1,5 +1,7 @@
 # <img src="apps/web/public/krowd.svg" width="36" alt=""> Krowd
 
+[![Krowd checks](https://github.com/raghavgupta000001/Krowd/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/raghavgupta000001/Krowd/actions/workflows/checks.yml)
+
 **Campus events, from the first registration to the last check-in.**
 
 Students can find events across colleges, sign up alone or with a team, and take a personal QR pass to the door. Organizers can follow registrations as they happen, see who has arrived and plan the next event from past attendance.
@@ -31,6 +33,16 @@ Both recordings use the running app with fictional accounts and sample events. T
 | [![Studio estimates 16 arrivals out of 20 confirmed registrations using sample history](docs/media/forecast.jpg)](docs/media/forecast.jpg) | [![The planner flags a venue conflict and offers a later start time](docs/media/planner.jpg)](docs/media/planner.jpg) |
 | Studio estimates arrivals from similar events and compares historical error with the club average. It withholds the forecast when data is sparse. | The planner checks room conflicts and team capacity. Organizers review the draft and publish it separately. |
 
+## Event day
+
+| Challenge | What Krowd does |
+| --- | --- |
+| Registration opens across campuses | [Surge](docs/event-day.md#surge) uses Go, gRPC and Redis to share a waiting room across API replicas. Students can see their queue position while PostgreSQL protects the last seat. |
+| The gate loses Wi-Fi | [Edge](docs/event-day.md#edge) verifies signed passes in Flutter, queues scans on the phone and flags conflicts when the gate reconnects. |
+| Organizers need to diagnose a slowdown | [Pulse](docs/event-day.md#pulse) connects API latency, Kafka lag and gate conflicts in Grafana. A trace follows a request from NestJS into Go. |
+
+In a [local test with 48 concurrent clients](docs/event-day.md#load-and-recovery-tests), **10,000 registrations** filled **2,500 seats** and put **7,500** people on the waitlist. There were **zero oversold seats** and 10,019 retries. Registration p95 including retries was 2.71 seconds.
+
 ## Run locally
 
 From the repository root, use Docker Compose **2.24.4+**, a POSIX shell, OpenSSL and curl. This starts a separate local stack, applies migrations and seeds two sample colleges. The first build downloads the dependencies.
@@ -43,6 +55,7 @@ Open **[Krowd on localhost](http://127.0.0.1:5280/dashboard)**. Try **Ask Krowd 
 
 | To try | How |
 | --- | --- |
+| Two API replicas, Surge and monitoring | Follow the [event-day setup](docs/event-day.md#start-the-stack) to open Krowd and Grafana locally and verify the stack. |
 | Student, club admin or volunteer | Follow the [local account demo](docs/development.md#try-krowd-without-google). It runs on a separate loopback port with a temporary database schema. |
 | A forecast with sample history | Start the account demo [with the forecast fixture](docs/forecast.md#try-it-locally), choose **Club admin** and select **Prototype Lab** in Studio. |
 | A supervised public demo | [Configure ngrok](docs/ngrok.md) and run `./ops/share.sh tunnel`. Keep your computer online. Only share the gateway on port 5280. |
@@ -56,11 +69,11 @@ Stop a running tunnel with Ctrl+C. Run `./ops/share.sh down` to stop the local s
 
 A busy event has two requirements. The last seat can only be allocated once, and every open dashboard needs to catch up with the result.
 
-1. **Control the burst.** NestJS limits concurrent registration work with Redis. Clients reuse an idempotency key on retries.
+1. **Control the burst.** The default API limits concurrent work with Redis. With Surge enabled, replicas ask the Go service to admit each request. Clients reuse an idempotency key on retries.
 2. **Decide the booking.** PostgreSQL locks the event, checks capacity and confirms or waitlists the entire party. The same transaction records a pending update.
 3. **Refresh the dashboard.** A worker publishes the event revision to Kafka. Consumers read current totals and send them through Redis and server-sent events. If streaming is interrupted, clients poll while the worker retries.
 
-In one [local load test](docs/flash.md#phase-6-measurements), **1,000 registrations competed for 250 seats** with 48 concurrent clients. The result was 250 confirmed and 750 waitlisted. Registration p95 was 2.59 seconds. Scanning the 250 confirmed passes with eight concurrent scanners took 7.76 seconds. These figures describe a single development machine and a single broker.
+In an earlier [single-API test](docs/flash.md#phase-6-measurements), **1,000 registrations competed for 250 seats** with 48 concurrent clients. The result was 250 confirmed and 750 waitlisted. Registration p95 was 2.59 seconds. Scanning the 250 confirmed passes with eight concurrent scanners took 7.76 seconds. These figures describe a single development machine and a single broker.
 
 ## Explore the implementation
 
@@ -73,4 +86,4 @@ In one [local load test](docs/flash.md#phase-6-measurements), **1,000 registrati
 | Search, local AI and forecasting | [Ask Krowd](docs/assistant.md) · [Optional Qwen integration](apps/api/src/local-assistant.ts) · [Turnout model](apps/api/src/turnout.ts) |
 | Reliability | [CI workflow](.github/workflows/checks.yml) · [Load test](tests/flash.cjs) · [Recovery drills](tests/recovery.cjs) · [Backup and restore](docs/operations.md) |
 
-For local development, Google OAuth setup, API examples and test commands, see the [developer guide](docs/development.md). The [ngrok guide](docs/ngrok.md) covers temporary sharing. The demo runs on a laptop with a single Kafka broker and has no automatic failover.
+For local development, Google OAuth setup, API examples and test commands, see the [developer guide](docs/development.md). The [ngrok guide](docs/ngrok.md) covers temporary sharing. The local setups share a single-machine failure risk. The event-day setup replicates the API and uses one instance each of PostgreSQL, Redis, Kafka and Surge.

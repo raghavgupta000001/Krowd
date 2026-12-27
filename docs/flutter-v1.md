@@ -9,6 +9,8 @@ All paths below are relative to `/api/v1`. Send the mobile token in `Authorizati
 | `POST /users/login/google` | Send `googleToken`. Read `data.token` and `data.user`, including `_id`, `name`, `email` and `qrCodeIdentifier`. |
 | `POST /users/logout` | Revoke the current mobile token. |
 | `GET /events/my-club-events` | Read staff assignments in `data[]`. Each event includes `_id`, `title`, `clubName`, `date`, `endsAt`, `startTime`, `endTime`, `location`, `image` and `participationType`. |
+| `GET /events/{id}/edge` | Fetch a staff permit, event public key, expiry and confirmed pass digests with their status and scan versions. |
+| `POST /events/{id}/edge` | Submit one queued scan. Check the returned `result` even on HTTP 200. Reuse the same request ID and payload for a retry. See the [request schema](../apps/api/src/edge.ts) and [gate procedure](event-day.md#edge). |
 | `GET /events/{id}/attendees` | Read `data.type` (`INDIVIDUAL` or `TEAM`), `data.canExport` and `data.data[]`. |
 | `POST /events/{id}/scan` | Send `qrCodeIdentifier` and `scanType` (`IN` or `OUT`). Success returns HTTP 200 with top-level `message`, `name`, `team`, `direction` and `scannedAt`. |
 

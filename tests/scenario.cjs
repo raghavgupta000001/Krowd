@@ -10,6 +10,7 @@ const { PrismaClient } = api('@krowd/database')
 const { Kafka, logLevel } = api('kafkajs')
 const { createApp } = api('./dist/app')
 const { readConfig } = api('./dist/config')
+const { Traffic } = api('./dist/traffic')
 const { Sessions } = api('./dist/session')
 async function waitFor(check) {
   for (let i = 0; i < 180; i++) {
@@ -31,10 +32,11 @@ async function withEvent({ count, capacity, ports = {} }, exercise) {
     REDIS_URL: 'redis://127.0.0.1:' + (ports.redis || 56379),
     KAFKA_BROKER: '127.0.0.1:' + (ports.kafka || 59092),
     LIVE_SCOPE: scope,
+    SURGE_ADDR: process.env.TEST_SURGE_ADDR,
     SUPER_ADMIN_SUB: 'student' + count,
   })
   const db = new PrismaClient({ datasourceUrl: urlFor(55432) })
-  let app
+  let app, second
   try {
     execFileSync('./node_modules/.bin/prisma', ['migrate', 'deploy'], {
       cwd: path.resolve(__dirname, '../packages/database'),
@@ -47,6 +49,15 @@ async function withEvent({ count, capacity, ports = {} }, exercise) {
       true,
     )
     await app.listen(0, '127.0.0.1')
+    if (config.SURGE_ADDR) {
+      second = await createApp(
+        new PrismaClient({ datasourceUrl: config.DATABASE_URL }),
+        config,
+        undefined,
+        true,
+      )
+      await second.listen(0, '127.0.0.1')
+    }
     const base = (await app.getUrl()) + '/api/v2'
     const event = await db.event.create({
       data: {
@@ -85,16 +96,26 @@ async function withEvent({ count, capacity, ports = {} }, exercise) {
       'Idempotency-Key': randomUUID(),
       Authorization: 'Bearer ' + sessions.mobileToken(s.id),
     }))
+    const alternate = second && (await second.getUrl()) + '/api/v2/events/' + eventId
     const join = (i) =>
-      fetch(url + '/join', {
+      fetch((second && i % 2 ? alternate : url) + '/join', {
         method: 'POST',
         headers: headers[i],
         signal: AbortSignal.timeout(20000),
       })
 
     const owner = headers.pop()
-    await exercise({ app, db, base, url, eventId, scope, join, owner, headers })
+    const retire = async () => {
+      const replica = second
+      second = undefined
+      if (replica) {
+        await replica.get(Traffic).drain()
+        await replica.close()
+      }
+    }
+    await exercise({ app, db, base, url, alternate, retire, eventId, scope, join, owner, headers })
   } finally {
+    await second?.close()
     await app?.close()
     try {
       await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + scope + '" CASCADE')

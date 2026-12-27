@@ -4,6 +4,7 @@ import type { Operations } from '@krowd/contracts'
 import { requireAccess } from './access'
 import { LiveUpdates } from './live'
 import { Current, Sessions, type Actor } from './session'
+import { Surge } from './surge'
 import { Traffic } from './traffic'
 
 @Controller('api/v2/operations')
@@ -13,6 +14,7 @@ export class OperationsController {
     private db: PrismaClient,
     private live: LiveUpdates,
     private traffic: Traffic,
+    private surge: Surge,
   ) {}
 
   @Get()
@@ -31,6 +33,9 @@ export class OperationsController {
     const { active, history } = this.traffic.snapshot(now)
     const feed = this.live.status()
     const alerts = []
+    const lag = this.live.lag()
+    if (lag !== null && lag > 100) alerts.push('Kafka consumers are more than 100 messages behind.')
+    if (this.surge.open) alerts.push('The waiting room is unavailable. New joins are paused.')
     if (feed.enabled && !feed.redis)
       alerts.push('Redis is unavailable. Check registration limits and live updates.')
     if (feed.enabled && !feed.kafka)
@@ -40,6 +45,9 @@ export class OperationsController {
     if (history.some((m) => m.failures))
       alerts.push('Server errors detected. Match request IDs with the API logs.')
     return {
+      p95Ms: this.traffic.pulse.p95(now),
+      kafkaLag: lag,
+      surge: !this.surge.enabled ? 'Local limits' : this.surge.open ? 'Paused' : 'Enabled',
       sampledAt: new Date(now).toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
       active: Math.max(0, active - 1),

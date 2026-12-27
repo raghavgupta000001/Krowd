@@ -19,6 +19,7 @@ type Direction = 'IN' | 'OUT'
 type Person = { id: string; name: string; team?: string; status: Direction | 'REGISTERED' }
 type Report = {
   event: { title: string; location: string; startsAt: string; endsAt: string; closed: boolean }
+  gates?: { gate: string; entries: number; exits: number; rejected: number }[]
   canManage: boolean
   total: number
   pages: number
@@ -167,6 +168,45 @@ function Desk({ id }: { id: string }) {
               ))}
             </div>
           </div>
+          {data.gates && data.gates.length > 0 && (
+            <section className="panel stack">
+              <p className="eyebrow">Krowd Pulse · Offline gates</p>
+              <h2>Synced scans by gate</h2>
+              <p className="text-sm text-slate-600">
+                Up to 50 busiest gates. Counts include repeat visits. Pending scans stay on each
+                phone until it reconnects.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-right tabular-nums">
+                  <thead>
+                    <tr>
+                      <th className="text-left">Gate</th>
+                      <th>Entries</th>
+                      <th>Exits</th>
+                      <th>Rejected</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.gates.map((g) => (
+                      <tr key={g.gate} className="border-t">
+                        <th scope="row" className="py-2 text-left">
+                          {g.gate}
+                        </th>
+                        <td>{g.entries}</td>
+                        <td>{g.exits}</td>
+                        <td className={g.rejected ? 'font-bold text-red-700' : ''}>{g.rejected}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {data.gates.some((g) => g.rejected > 0) && (
+                <p role="alert">
+                  Review rejected scans with gate staff before adjusting the roster.
+                </p>
+              )}
+            </section>
+          )}
           {!closed && <PassReader busy={busy} submit={record} />}
           {closed && <p>Check-in is closed. The attendance report is available below.</p>}
         </>
@@ -283,7 +323,8 @@ function Desk({ id }: { id: string }) {
             <div key={s.id} className="text-sm">
               <strong>{s.name}</strong> · {s.direction === 'IN' ? 'Entered' : 'Exited'}
               <p>
-                {when(s.scannedAt)} · {s.source === 'MANUAL' ? 'Manual' : 'QR'}
+                {when(s.scannedAt)} ·{' '}
+                {s.source === 'MANUAL' ? 'Manual' : s.source === 'EDGE' ? 'Edge sync' : 'QR'}
                 {s.operator && ' · ' + s.operator}
               </p>
             </div>

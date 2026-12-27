@@ -11,6 +11,11 @@ function Snapshot({ sample }: { sample: Sample }) {
   const state = (up: boolean) => (!feed.enabled ? 'Disabled' : up ? 'Connected' : 'Unavailable')
   const sum = (key: 'requests' | 'slow' | 'limited' | 'failures' | 'aborted') =>
     history.reduce((n, row) => n + row[key], 0)
+  const requests = sum('requests')
+  const seconds = Math.max(
+    1,
+    Math.min(sample.uptimeSeconds, 240 + new Date(sample.sampledAt).getSeconds()),
+  )
   const peak = Math.max(1, ...history.map((row) => row.requests))
   return (
     <>
@@ -45,6 +50,28 @@ function Snapshot({ sample }: { sample: Sample }) {
             </div>
           ))}
         </dl>
+      </section>
+      <section className="panel">
+        <p className="eyebrow">Krowd Pulse · API and registration</p>
+        <dl className="mt-3 grid grid-cols-2 gap-5 lg:grid-cols-5">
+          {Object.entries({
+            'Requests / sec': (requests / seconds).toFixed(2),
+            'Server errors': requests ? ((100 * sum('failures')) / requests).toFixed(1) + '%' : '—',
+            'API p95': sample.p95Ms == null ? '—' : sample.p95Ms + ' ms',
+            'Kafka lag': sample.kafkaLag == null ? '—' : sample.kafkaLag.toLocaleString(),
+            'Waiting room': sample.surge,
+          }).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-sm text-slate-600">{label}</dt>
+              <dd className="mt-1 text-xl font-bold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-4 text-xs text-slate-600">
+          Rates cover the five minute buckets below. Latency uses up to 2,048 completed requests
+          from the last five minutes. Kafka lag counts uncommitted messages. A dash means no sample
+          yet.
+        </p>
       </section>
       <div className="grid md:grid-cols-[3fr_2fr] gap-4">
         <section className="panel">
@@ -120,7 +147,7 @@ export default function Operations() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow">Platform owner</p>
-          <h1>Operations</h1>
+          <h1>Krowd Pulse</h1>
         </div>
         <Button variant="outline" onClick={() => refresh((n) => n + 1)}>
           <RefreshCw size={16} className="mr-2" />

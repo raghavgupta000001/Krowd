@@ -2,6 +2,8 @@
 
 A seat becomes final when PostgreSQL commits the booking. The response includes the outcome. The dashboard may follow a little later. A browser that submits at opening time has no guaranteed place until the server accepts the request.
 
+The following steps describe the default stack. Enabling [Surge](event-day.md#surge) replaces the first step with a shared queue. Registration then pauses during a waiting room or Redis outage. The booking transaction and live update path stay the same.
+
 ## Request path
 
 1. After authentication, an API process allows 16 registration operations per event to compete for Redis leases. Up to 48 additional callers per event wait in arrival order for at most 2.5 seconds, with one waiting request per user and 256 waiters across the process. A disconnect releases a waiting place. A full queue or expired wait returns 429. Redis grants up to 16 concurrent registration mutations per event across API replicas. Each lease expires after 30 seconds if the process dies. One account can make 20 attempts per event in a ten-second window. Busy requests receive HTTP 429 with a Retry-After header.
@@ -13,7 +15,7 @@ A seat becomes final when PostgreSQL commits the booking. The response includes 
 
 ## Recovery
 
-With Redis unavailable, each API process limits concurrent requests locally. The distributed attempt limit resumes when Redis recovers. PostgreSQL still enforces capacity. During a Kafka outage pending changes stay in PostgreSQL, and the live endpoint can report degraded service while normal API readiness stays healthy. If Redis is unavailable after publication, the consumer retries before committing its offset. Browser views recheck the API on focus and reconnect, roughly every minute when healthy and every 15 seconds when degraded.
+In the default stack with Redis unavailable, each API process limits concurrent requests locally. The distributed attempt limit resumes when Redis recovers. PostgreSQL still enforces capacity. During a Kafka outage pending changes stay in PostgreSQL, and the live endpoint can report degraded service while normal API readiness stays healthy. If Redis is unavailable after publication, the consumer retries before committing its offset. Browser views recheck the API on focus and reconnect, roughly every minute when healthy and every 15 seconds when degraded.
 
 Use `docker compose ps`, `docker compose logs --tail=80 api kafka redis` and `curl http://localhost:5180/api/v2/health/live` to diagnose the feed. KafkaJS 2.2.4 can emit a TimeoutNegativeWarning on Node 24 at startup. Node clamps that internal timer to 1 ms. Verify the live endpoint and the end-to-end test if updates stall.
 

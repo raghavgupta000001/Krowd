@@ -1,0 +1,18 @@
+syntax = "proto3";
+package surge;
+option go_package = "krowd/surge/wire";
+service WaitingRoom {
+  rpc Enter (Ticket) returns (Decision);
+  rpc Release (Ticket) returns (Decision);
+}
+message Ticket {
+  string scope = 1;
+  string event = 2;
+  string account = 3;
+  string lease = 4;
+}
+message Decision {
+  bool admitted = 1;
+  uint32 position = 2;
+  uint32 retry_seconds = 3;
+}

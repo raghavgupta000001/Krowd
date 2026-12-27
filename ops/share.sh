@@ -37,6 +37,11 @@ case "${1:-}" in
       session_key=$(openssl rand -hex 48)
       printf 'KROWD_DB_PASSWORD=%s\nKROWD_SESSION_SECRET=%s\n' "$db_key" "$session_key" > "$secrets"
     fi
+    if ! grep -q '^EDGE_SIGNING_KEY=' "$secrets"; then
+      signing=$(openssl genpkey -algorithm ED25519 -outform DER | openssl base64 -A)
+      test -n "$signing"
+      printf '\nEDGE_SIGNING_KEY=%s\n' "$signing" >> "$secrets"
+    fi
     stack up -d --build --wait --wait-timeout 180
     stack exec -T db psql -v ON_ERROR_STOP=1 -U krowd -d krowd < tests/demo.sql
     check

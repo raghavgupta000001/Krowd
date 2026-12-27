@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Krowd
+    type: file
+    options:
+      path: /etc/krowd

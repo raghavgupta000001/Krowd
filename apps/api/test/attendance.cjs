@@ -110,4 +110,53 @@ module.exports = async function attendance(
         .expect(409)
     },
   )
+  await t.test(
+    'offline receipts replay once, reject stale scans and scope gate totals',
+    async () => {
+      const { body: created } = await staff
+        .post('/api/v2/clubs/' + ca + '/events')
+        .send(details)
+        .expect(201)
+      const id = created.id
+      const url = '/api/v2/events/' + id
+      const edge = '/api/v1/events/' + id + '/edge'
+      await visitor.post(url + '/join').expect(201)
+      const { body: booking } = await visitor.get(url + '/registration').expect(200)
+      await visitor.get(edge).expect(403)
+      const { body: snapshot } = await staff.get(edge).expect(200)
+      assert.equal(JSON.stringify(snapshot).includes(booking.passId), false)
+      const { issued, until, permit } = snapshot
+      const command = {
+        issued,
+        until,
+        permit,
+        code: booking.signedPass,
+        deviceId: randomUUID(),
+        gate: 'West',
+        requestId: randomUUID(),
+        direction: 'IN',
+        version: 0,
+        parent: null,
+        capturedAt: new Date().toISOString(),
+      }
+      const send = (extra = {}) => staff.post(edge).send({ ...command, ...extra })
+      await send({ code: command.code.replace(booking.passId, randomUUID()) }).expect(400)
+      await send({ until: until + 1 }).expect(400)
+      await send().expect(200, { result: 'ACCEPTED' })
+      await send().expect(200, { result: 'ACCEPTED' })
+      await send({ gate: 'Other' }).expect(409)
+      await send({ requestId: randomUUID(), deviceId: randomUUID() }).expect(200, {
+        result: 'CONFLICT',
+      })
+      const { body } = await staff.get(url + '/attendance').expect(200)
+      assert.deepEqual(body.gates, [{ gate: 'West', entries: 1, exits: 0, rejected: 1 }])
+      assert.equal(body.recent.length, 1)
+      assert.equal(body.recent[0].source, 'EDGE')
+      assert.equal((await read(volunteer)).gates, undefined)
+      await staff
+        .post(url + '/scan')
+        .send({ qrCodeIdentifier: booking.signedPass, scanType: 'OUT' })
+        .expect(200)
+    },
+  )
 }

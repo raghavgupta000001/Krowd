@@ -2,6 +2,9 @@ export type Health = { status: 'ok' }
 export type Readiness = { status: 'ready' | 'unavailable' }
 
 export type Operations = {
+  kafkaLag: number | null
+  p95Ms: number | null
+  surge: 'Local limits' | 'Paused' | 'Enabled'
   sampledAt: string
   uptimeSeconds: number
   active: number

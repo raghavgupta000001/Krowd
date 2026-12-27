@@ -1,0 +1,25 @@
+groups:
+  - name: krowd
+    rules:
+      - alert: KrowdApiUnavailable
+        expr: (sum(up{job="krowd"}) or vector(0)) < 2
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Krowd metrics are unavailable. Check the API and its database.
+      - alert: LiveUpdatesStalled
+        expr: krowd_feed_up == 0 or krowd_kafka_lag > 100 or krowd_outbox_pending > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Inspect Redis, Kafka and the outbox publisher.
+      - alert: GateConflict
+        expr: krowd_edge_conflicts > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Review the last five minutes of offline scans at the check-in desk.
+      - alert: RegistrationUnavailable
+        expr: increase(krowd_admission_total{result="unavailable"}[2m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: Check the Surge gRPC service and Redis.

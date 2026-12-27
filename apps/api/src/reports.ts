@@ -96,6 +96,17 @@ export class Reports {
           skip: (page - 1) * take,
           take,
         })
+        const gates = event.canManage
+          ? await tx.$queryRaw<
+              { gate: string; entries: number; exits: number; rejected: number }[]
+            >`
+          SELECT gate,
+            count(*) FILTER (WHERE result='ACCEPTED' AND direction='IN')::int AS entries,
+            count(*) FILTER (WHERE result='ACCEPTED' AND direction='OUT')::int AS exits,
+            count(*) FILTER (WHERE result<>'ACCEPTED')::int AS rejected
+          FROM "EdgeReceipt" WHERE "eventId"=${eventId}::uuid
+          GROUP BY gate ORDER BY count(*) DESC,gate LIMIT 50`
+          : undefined
         const recent = await tx.attendanceScan.findMany({
           where: { eventId },
           orderBy: { id: 'desc' },
@@ -117,6 +128,7 @@ export class Reports {
             endsAt: event.endsAt,
             closed: !!(event.cancelledAt || event.archivedAt || event.endsAt <= new Date()),
           },
+          gates,
           canManage: event.canManage,
           total,
           pages: Math.ceil(total / take),

@@ -46,7 +46,7 @@ async function measure(count, concurrency, action) {
 async function burst({ db, base, url, eventId, join, owner }) {
   await waitFor(async () => (await (await fetch(base + '/health/live')).json()).live)
   assert.equal((await fetch(base + '/studio/live')).status, 401)
-  const result = await fetch(url + '/live', { signal: AbortSignal.timeout(300000) })
+  const result = await fetch(url + '/live', { signal: AbortSignal.timeout(1800000) })
   assert.equal(result.status, 200)
   const stream = result.body.pipeThrough(new TextDecoderStream()).getReader()
   let latest, received, streamError
@@ -80,9 +80,9 @@ async function burst({ db, base, url, eventId, join, owner }) {
     for (let attempt = 0; ; attempt++) {
       const res = await join(i)
       const data = await res.json()
-      if (res.status === 429 && attempt < 12) {
+      if (res.status === 429 && attempt < (process.env.TEST_SURGE_ADDR ? 240 : 12)) {
         const seconds = Number(res.headers.get('Retry-After'))
-        assert.equal(seconds, 1)
+        assert.ok(seconds === 1 || (seconds === 2 && process.env.TEST_SURGE_ADDR))
         retries++
         await pause(seconds * 1000 + Math.random() * 500)
         continue

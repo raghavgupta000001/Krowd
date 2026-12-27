@@ -5,14 +5,16 @@ import '../services/event_service.dart';
 import '../services/api.dart';
 
 class QRScannerScreen extends StatefulWidget {
-  final EventModel event;
+  final EventModel? event;
+  final Future<String> Function(String)? offline;
   final String scanType; // Will be 'IN' or 'OUT'
 
   const QRScannerScreen({
     super.key,
-    required this.event,
+    this.event,
+    this.offline,
     required this.scanType,
-  });
+  }) : assert((event == null) != (offline == null));
 
   @override
   State<QRScannerScreen> createState() => _QRScannerScreenState();
@@ -50,11 +52,13 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
     String result;
     bool success = false;
     try {
-      result = await _eventService.submitScan(
-        widget.event.id,
-        code,
-        widget.scanType,
-      );
+      result = widget.offline != null
+          ? await widget.offline!(code)
+          : await _eventService.submitScan(
+              widget.event!.id,
+              code,
+              widget.scanType,
+            );
       success = true;
     } on ApiFailure catch (e) {
       result = e.message;

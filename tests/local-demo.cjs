@@ -142,7 +142,11 @@ async function start() {
   if (process.argv.includes('--test-mobile')) {
     const test = spawn(
       'flutter',
-      ['--no-version-check', 'test', '--no-pub', '--dart-define=KROWD_API_BASE=http://' + host + '/api/v1'],
+      [
+        '--no-version-check', 'test', '--no-pub',
+        '--dart-define=KROWD_API_BASE=http://' + host + '/api/v1',
+        ...(process.env.FLUTTER_TEST_REPORT ? ['--file-reporter=json:' + process.env.FLUTTER_TEST_REPORT] : []),
+      ],
       { cwd: path.join(root, 'apps/mobile'), stdio: 'inherit' },
     )
     const [status] = await once(test, 'exit')

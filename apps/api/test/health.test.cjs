@@ -92,3 +92,20 @@ test('shutdown refuses new work but lets an already started database request fin
     await Promise.all([running, drain])
   }
 })
+
+test('Pulse reports a bounded p95 and exports only low-cardinality labels', async () => {
+  const { Pulse } = require('../dist/pulse')
+  const pulse = new Pulse()
+  const now = Date.now()
+  assert.equal(pulse.p95(now), null)
+  for (let i = 0; i < 2048; i++) pulse.record(200, 30000, now)
+  for (let i = 1; i <= 2048; i++) pulse.record(200, i, now)
+  assert.equal(pulse.p95(now), 1946)
+  assert.equal(pulse.p95(now + 300001), null)
+  pulse.record(503, 70, now)
+  pulse.decision('queued')
+  const metrics = await pulse.registry.metrics()
+  assert.match(metrics, /krowd_http_seconds_count\{outcome="error"\} 1/)
+  assert.match(metrics, /krowd_admission_total\{result="queued"\} 1/)
+  assert.doesNotMatch(metrics, /account|requestId|passId|email|eventId/)
+})

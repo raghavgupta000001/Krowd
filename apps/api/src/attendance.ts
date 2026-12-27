@@ -1,3 +1,4 @@
+import { PassSigner } from './edge'
 import {
   ForbiddenException,
   BadRequestException,
@@ -20,7 +21,10 @@ import { lockEvent } from './seats'
 import { Current, Sessions, type Actor } from './session'
 
 const direction = z.enum(['IN', 'OUT'])
-const qr = z.strictObject({ qrCodeIdentifier: z.uuid(), scanType: direction })
+const qr = z.strictObject({
+  qrCodeIdentifier: z.union([z.uuid(), z.string().startsWith('K1.').max(200)]),
+  scanType: direction,
+})
 const manual = z.strictObject({ registrationId: z.uuid(), scanType: direction })
 type Scan = z.infer<typeof qr> | z.infer<typeof manual>
 
@@ -42,7 +46,10 @@ async function identify(tx: Database, eventId: string, input: Scan) {
 @Controller()
 @UseGuards(Sessions)
 export class Attendance {
-  constructor(private db: PrismaClient) {}
+  constructor(
+    private db: PrismaClient,
+    private signer: PassSigner,
+  ) {}
 
   @Post(['api/v1/events/:id/scan', 'api/v2/events/:id/scan'])
   @HttpCode(200)
@@ -52,7 +59,10 @@ export class Attendance {
     @Body() body: unknown,
     @Headers('idempotency-key') key?: string,
   ) {
-    return this.record(actor, id, parse(qr, body), key)
+    const input = parse(qr, body)
+    if (input.qrCodeIdentifier.startsWith('K1.'))
+      input.qrCodeIdentifier = this.signer.read(id, input.qrCodeIdentifier)
+    return this.record(actor, id, input, key)
   }
 
   @Post('api/v2/events/:id/attendance/manual')

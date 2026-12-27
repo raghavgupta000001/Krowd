@@ -7,6 +7,8 @@ import {
   type NestInterceptor,
 } from '@nestjs/common'
 import type { Request, Response } from 'express'
+import { Traffic } from './traffic'
+import { Surge } from './surge'
 import Redis from 'ioredis'
 import { randomUUID } from 'node:crypto'
 import { finalize } from 'rxjs'
@@ -104,7 +106,11 @@ export class LocalSlots {
 @Injectable()
 export class Admission implements NestInterceptor {
   private local = new LocalSlots()
-  constructor(private redis: SharedRedis) {}
+  constructor(
+    private redis: SharedRedis,
+    private surge: Surge,
+    private traffic: Traffic,
+  ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler) {
     const http = context.switchToHttp()
@@ -121,6 +127,29 @@ export class Admission implements NestInterceptor {
       return new HttpException('Registration is busy. Try again shortly.', 429)
     }
     const user = req.actor.user.id
+    const joining =
+      req.method === 'POST' && (/\/join\/?$/i.test(req.path) || req.body?.action === 'submit')
+    if (this.surge.enabled && joining) {
+      const decision = await this.surge
+        .enter(id, user, lease, response.locals.trace)
+        .catch((error) => {
+          this.traffic.pulse.decision('unavailable')
+          throw error
+        })
+      this.traffic.pulse.decision(
+        decision.admitted ? 'admitted' : decision.position ? 'queued' : 'limited',
+      )
+      response.locals.trace?.setAttribute('krowd.queue.position', decision.position)
+      if (!decision.admitted) {
+        if (decision.position) response.setHeader('X-Queue-Position', String(decision.position))
+        throw busy(decision.retrySeconds)
+      }
+      if (response.destroyed) {
+        decision.release()
+        throw busy(1)
+      }
+      return next.handle().pipe(finalize(decision.release))
+    }
     if (!(await this.local.enter(id, user, response))) throw busy(1)
     let leased = false
     const release = () => {

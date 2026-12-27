@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { when, phase, seats } from '@/lib/catalog'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useResource, type Listing } from '@/lib/catalog'
 import type { Change } from '@/lib/api'
@@ -20,6 +20,7 @@ type Registration = {
   queuePosition: number | null
   team: Team | null
   attendance?: string
+  signedPass?: string | null
   passId: string | null
 }
 type TeamAction = (action: string, details?: Record<string, string>) => Promise<void>
@@ -123,6 +124,15 @@ export default function Enrollment({
   const navigate = useNavigate()
   const invite = new URLSearchParams(hash.slice(1)).get('invite')
   const path = '/events/' + event.id
+  const [position, setPosition] = useState(0)
+  useEffect(() => {
+    const update = (e: Event) => {
+      const detail = (e as CustomEvent).detail
+      if (detail.path.startsWith(path + '/')) setPosition(detail.position)
+    }
+    window.addEventListener('krowd-queue', update)
+    return () => window.removeEventListener('krowd-queue', update)
+  }, [path])
   const { data, error } = useResource<Registration>(
     path + '/registration?revision=' + revision,
     sync,
@@ -151,6 +161,7 @@ export default function Enrollment({
   const queued =
     waiting > 0 || (remaining !== null && remaining < (team?.members.length ?? event.minTeamSize))
   const run = async (route: string, body?: unknown, method = 'POST') => {
+    setPosition(0)
     setRequesting(true)
     const ok = await change(path + '/' + route, body, method)
     setRequesting(false)
@@ -164,7 +175,11 @@ export default function Enrollment({
     <section className="stack border-t pt-4">
       {requesting && (
         <p role="status" className="font-semibold">
-          Processing your request… Keep this tab open.
+          {position
+            ? 'Waiting room · Position ' +
+              position +
+              ' · We’ll retry automatically. A seat is not guaranteed.'
+            : 'Processing your request… Keep this tab open.'}
         </p>
       )}
       <div className="flex justify-between flex-wrap gap-2">
@@ -257,7 +272,7 @@ export default function Enrollment({
             <QRCodeSVG
               title="Personal check-in pass"
               className="mx-auto max-w-full h-auto my-2"
-              value={data.passId}
+              value={data.signedPass ?? data.passId}
               size={220}
               marginSize={4}
               level="M"

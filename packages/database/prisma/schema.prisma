@@ -282,3 +282,20 @@ model AttendanceScan {
   @@index([eventId, id])
   @@index([registrationId, id])
 }
+
+// Immutable reconciliation result, independent of future roster deletions.
+model EdgeReceipt {
+  actorId     String   @db.Uuid
+  requestId   String   @db.Uuid
+  eventId     String   @db.Uuid
+  deviceId    String   @db.Uuid
+  gate        String
+  fingerprint String
+  direction   AttendanceStatus
+  capturedAt  DateTime @db.Timestamptz(3)
+  receivedAt  DateTime @default(now()) @db.Timestamptz(3)
+  result      String
+
+  @@id([actorId, requestId])
+  @@index([eventId, receivedAt])
+}

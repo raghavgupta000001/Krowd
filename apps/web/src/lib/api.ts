@@ -23,11 +23,11 @@ export type Change = (path: string, data?: unknown, method?: string) => Promise<
 
 let refreshing: Promise<Response> | undefined
 export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number
+
+  constructor(message: string, status: number) {
     super(message)
+    this.status = status
   }
 }
 
@@ -53,10 +53,15 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
     const joining =
       path.endsWith('/join') ||
       (path.endsWith('/team') && (data as { action?: string })?.action === 'submit')
-    const limit = joining ? 12 : 2
+    let limit = joining ? 12 : 2
     for (let attempt = 0; attempt < limit && response.status === 429; attempt++) {
       const delay = Number(response.headers.get('Retry-After'))
       if (delay !== 1) break
+      const position = Number(response.headers.get('X-Queue-Position'))
+      if (joining && position > 0) {
+        limit = 240
+        window.dispatchEvent(new CustomEvent('krowd-queue', { detail: { path, position } }))
+      }
       await new Promise((resolve) => setTimeout(resolve, 1000 + Math.random() * 500))
       response = await sendOnce()
     }

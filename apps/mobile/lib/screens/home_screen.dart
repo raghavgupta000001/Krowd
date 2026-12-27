@@ -1,3 +1,4 @@
+import 'edge_screen.dart';
 // lib/screens/home_screen.dart
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -47,6 +48,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         backgroundColor: Colors.black,
         actions: [
+          IconButton(
+            tooltip: 'Offline entry',
+            icon: const Icon(Icons.offline_bolt_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const EdgeScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Refresh duties',
             icon: const Icon(Icons.refresh),

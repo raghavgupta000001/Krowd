@@ -1,3 +1,4 @@
+import { PassSigner } from './edge'
 import {
   Controller,
   Delete,
@@ -52,7 +53,10 @@ export function studioScope({ user, superAdmin }: Pick<Actor, 'user' | 'superAdm
 
 @Controller('api/v2')
 export class Catalog {
-  constructor(private db: PrismaClient) {}
+  constructor(
+    private db: PrismaClient,
+    private signer: PassSigner,
+  ) {}
 
   @Get('campuses')
   campuses() {
@@ -175,6 +179,8 @@ export class Catalog {
                   where: { eventId, confirmed: false, id: { lte: booking.id } },
                 })
               : null,
+          signedPass:
+            active && entry && booking?.confirmed ? this.signer.issue(eventId, entry.passId) : null,
           passId: active && booking?.confirmed ? entry?.passId : null,
           attendance: entry?.status,
           team: team

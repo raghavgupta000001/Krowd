@@ -1,3 +1,4 @@
+import 'edge_screen.dart';
 import 'package:flutter/material.dart';
 import '../models/event_model.dart';
 import '../models/attendance_model.dart';
@@ -152,6 +153,17 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
           ),
           backgroundColor: Colors.black,
           actions: [
+            if (widget.simulate == null)
+              IconButton(
+                tooltip: 'Offline entry',
+                icon: const Icon(Icons.offline_bolt_outlined),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => EdgeScreen(event: widget.event),
+                  ),
+                ),
+              ),
             IconButton(
               tooltip: 'Refresh roster',
               onPressed: _isLoading ? null : _loadAttendees,

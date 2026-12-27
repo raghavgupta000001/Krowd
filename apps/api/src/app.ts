@@ -1,3 +1,5 @@
+import { Edge, PassSigner } from './edge'
+import { Surge } from './surge'
 import { Forecasts } from './forecast'
 import { Planner } from './planner'
 import { LocalAssistant } from './local-assistant'
@@ -66,6 +68,7 @@ class HealthController {
     Forecasts,
     OperationsController,
     Reports,
+    Edge,
     Attendance,
     Streams,
     Teams,
@@ -93,6 +96,8 @@ export async function createApp(
         Traffic,
         SharedRedis,
         LiveUpdates,
+        PassSigner,
+        Surge,
         Admission,
         Sessions,
         { provide: 'CONFIG', useValue: config },

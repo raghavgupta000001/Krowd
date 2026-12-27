@@ -76,6 +76,7 @@ services:
       OLLAMA_ORIGIN: ${OLLAMA_ORIGIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-1038582138858-krl5jmj73vk3776khbqia4ocgqfkkqrl.apps.googleusercontent.com}
       SUPER_ADMIN_SUB: ${SUPER_ADMIN_SUB:-}
+      EDGE_SIGNING_KEY: ${EDGE_SIGNING_KEY:-}
       JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "127.0.0.1:3100:3000"
