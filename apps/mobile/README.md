@@ -2,6 +2,10 @@
 
 The Flutter app lets staff view assigned events, check the roster and scan people in and out. Organizers can export a PDF roster. Students can show their account QR from the profile. Each team member checks in individually.
 
+## Try the live demo over USB
+
+Follow the [laptop and phone walkthrough](../../docs/tour.md). Run `./ops/demo.sh` from the repository root and `./ops/phone.sh` in a second terminal with one authorized Android phone. **Krowd Demo** shares fictional accounts with the browser and installs separately from the regular app and offline preview.
+
 ## Edge at a real gate
 
 Use the regular app with a staff account. Open the assigned event, tap **Offline entry**, name the gate and select **Download or refresh roster** while online. Scan the signed event pass from the student's registration page. Keep the screen open after reconnecting until pending scans reach zero. Review any conflicts before closing the gate.

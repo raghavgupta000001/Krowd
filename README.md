@@ -10,9 +10,11 @@ Students can find events across colleges, sign up alone or with a team, and take
 
 [![Krowd Discover showing a featured concert, campus events, topic filters and Ask Krowd](docs/media/discover.jpg)](docs/media/registration.mp4)
 
+**First visit?** [Try a student registration on your laptop and scan the pass on Android](docs/tour.md). Sample accounts work without Google or an AI key.
+
 ## See Krowd in action
 
-Both recordings use the running app with fictional accounts and sample events. The videos and offline Android preview work without a hosted server.
+The browser recordings use the running app with fictional accounts and sample events. The videos and offline Android preview work without a hosted server.
 
 | [Student registration and QR pass](docs/media/registration.mp4) | [Volunteer check-in](docs/media/check-in.jpg) |
 | --- | --- |
@@ -33,6 +35,14 @@ Both recordings use the running app with fictional accounts and sample events. T
 | [![Studio estimates 16 arrivals out of 20 confirmed registrations using sample history](docs/media/forecast.jpg)](docs/media/forecast.jpg) | [![The planner flags a venue conflict and offers a later start time](docs/media/planner.jpg)](docs/media/planner.jpg) |
 | Studio estimates arrivals from similar events and compares historical error with the club average. It withholds the forecast when data is sparse. | The planner checks room conflicts and team capacity. Organizers review the draft and publish it separately. |
 
+### At the gate on Android
+
+| Assigned event | Choose a sample pass | Check who is inside |
+| --- | --- | --- |
+| [<img src="docs/media/android-duty.png" width="215" alt="Volunteer assigned to Portfolio Review">](docs/media/android-duty.png) | [<img src="docs/media/android-entry.png" width="215" alt="Sample pass selection in Krowd Preview">](docs/media/android-entry.png) | [<img src="docs/media/android-inside.png" width="215" alt="Two people inside after Anika enters">](docs/media/android-inside.png) |
+
+The first screen shows a volunteer assignment fetched over USB. The other two show the standalone preview on the same Android phone. [Watch entry and exit in 12 seconds](docs/media/android-preview.mp4) · [Watch Copilot plan for a gate closure](docs/media/copilot.mp4)
+
 ## Event day
 
 | Challenge | What Krowd does |
@@ -46,6 +56,18 @@ Both recordings use the running app with fictional accounts and sample events. T
 In a [local test with 48 concurrent clients](docs/event-day.md#load-and-recovery-tests), **10,000 registrations** filled **2,500 seats** and put **7,500** people on the waitlist. There were **zero oversold seats** and 10,019 retries. Registration p95 including retries was 2.71 seconds.
 
 ## Run locally
+
+### Interactive demo with sample accounts
+
+With Node 24, Corepack, Docker Compose v2, Bash and curl installed, run the following from the repository root.
+
+```sh
+./ops/demo.sh
+```
+
+Open [the account chooser](http://127.0.0.1:5190/demo). Choose **Student → Portfolio Review → Join event → My QR pass**. For live Android scanning, run `./ops/phone.sh` in another terminal and select **Door volunteer**. The [guided tour](docs/tour.md) covers USB setup, team registration, the waitlist, Studio, Copilot and Operations. Keep this temporary demo private.
+
+### Public catalog and sharing
 
 From the repository root, use Docker Compose **2.24.4+**, a POSIX shell, OpenSSL and curl. This starts a separate local stack, applies migrations and seeds two sample colleges. The first build downloads the dependencies.
 
