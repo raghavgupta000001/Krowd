@@ -26,6 +26,10 @@ android {
             applicationIdSuffix = ".preview"
             manifestPlaceholders["appLabel"] = "Krowd Preview"
         }
+        if (project.findProperty("target")?.toString()?.endsWith("demo.dart") == true) {
+            applicationIdSuffix = ".demo"
+            manifestPlaceholders["appLabel"] = "Krowd Demo"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

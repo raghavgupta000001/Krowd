@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:krowd/screens/main_screen.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
@@ -15,12 +16,14 @@ class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
   bool _isLoading = false;
 
-  Future<void> _handleLogin() async {
+  Future<void> _handleLogin([String? identity]) async {
     setState(() => _isLoading = true);
 
     String failure = 'Sign-in was cancelled or could not be completed.';
     try {
-      final UserModel? user = await _authService.loginWithGoogle();
+      final UserModel? user = identity == null
+          ? await _authService.loginWithGoogle()
+          : await _authService.exchange(identity);
       if (!mounted) return;
       if (user != null) {
         Navigator.pushReplacement(
@@ -32,7 +35,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiFailure catch (error) {
       failure = error.message;
     } on Exception {
-      failure = 'Google sign-in unavailable. Please try again.';
+      failure = identity == null
+          ? 'Google sign-in unavailable. Please try again.'
+          : 'Check the USB connection and demo server.';
     }
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -43,6 +48,60 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (kDebugMode &&
+        const bool.fromEnvironment('KROWD_DEMO') &&
+        apiBase == 'http://127.0.0.1:5190/api/v1') {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'KROWD   /   LOCAL DEMO',
+                    style: TextStyle(
+                      color: Color(0xffc8ff60),
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Choose a test account',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'The phone and browser share the same sample events. Keep USB connected for live scans.',
+                  ),
+                  const SizedBox(height: 28),
+                  if (_isLoading)
+                    const LinearProgressIndicator()
+                  else
+                    for (final role in const {
+                      'volunteer': 'Door volunteer',
+                      'organizer': 'Club admin',
+                      'student': 'Student',
+                    }.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FilledButton(
+                          onPressed: () => _handleLogin(role.key),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.all(18),
+                          ),
+                          child: Text(role.value),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: Colors.black, // Dark theme
       body: Center(
