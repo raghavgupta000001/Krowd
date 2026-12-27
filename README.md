@@ -37,6 +37,7 @@ Both recordings use the running app with fictional accounts and sample events. T
 
 | Challenge | What Krowd does |
 | --- | --- |
+| Organizers need a gate plan | [Copilot](docs/copilot.md) checks turnout, staffing and venue conflicts. Managers review gate assignments and approve in-app volunteer invitations. [See a real plan](docs/media/copilot.jpg). |
 | Registration opens across campuses | [Surge](docs/event-day.md#surge) uses Go, gRPC and Redis to share a waiting room across API replicas. Students can see their queue position while PostgreSQL protects the last seat. |
 | The gate loses Wi-Fi | [Edge](docs/event-day.md#edge) verifies signed passes in Flutter, queues scans on the phone and flags conflicts when the gate reconnects. |
 | Organizers need to diagnose a slowdown | [Pulse](docs/event-day.md#pulse) connects API latency, Kafka lag and gate conflicts in Grafana. A trace follows a request from NestJS into Go. |
@@ -57,6 +58,7 @@ Open **[Krowd on localhost](http://127.0.0.1:5280/dashboard)**. Try **Ask Krowd 
 | --- | --- |
 | Two API replicas, Surge and monitoring | Follow the [event-day setup](docs/event-day.md#start-the-stack) to open Krowd and Grafana locally and verify the stack. |
 | Student, club admin or volunteer | Follow the [local account demo](docs/development.md#try-krowd-without-google). It runs on a separate loopback port with a temporary database schema. |
+| Copilot with sample history | [Run the Copilot demo](docs/copilot.md#try-it-locally), choose **Club admin → Studio → Krowd Copilot** and ask what happens if one gate closes. Local Qwen is optional. |
 | A forecast with sample history | Start the account demo [with the forecast fixture](docs/forecast.md#try-it-locally), choose **Club admin** and select **Prototype Lab** in Studio. |
 | A supervised public demo | [Configure ngrok](docs/ngrok.md) and run `./ops/share.sh tunnel`. Keep your computer online. Only share the gateway on port 5280. |
 | Android check-in without a server | [Download Krowd Preview](downloads/krowd-preview-arm64.apk?raw=true) for ARM64 Android 7.0+. Tap **Try in**, select a sample pass and open **Inside**. Use **Try out** to record an exit. |

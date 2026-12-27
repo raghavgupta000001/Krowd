@@ -1,3 +1,4 @@
+import Copilot from './Copilot'
 import Forecast from './Forecast'
 import type { EventPlan } from '@krowd/contracts'
 import Planner from './Planner'
@@ -377,7 +378,7 @@ export default function Studio({ change }: { change: Change }) {
   const [revision, refresh] = useState(0)
   const feed = useLive('/studio', revision)
   const { data, error } = useResource<StudioData>('/studio', revision + feed.revision)
-  const [edit, set] = useState<Managed | 'new' | 'plan' | EventPlan['draft']>()
+  const [edit, set] = useState<Managed | 'new' | 'plan' | 'copilot' | EventPlan['draft']>()
   const [open, toggle] = useState('')
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p>Loading studio…</p>
@@ -393,6 +394,29 @@ export default function Studio({ change }: { change: Change }) {
     set(undefined)
     refresh(revision + 1)
   }
+  const upcoming = events.filter(
+    (e) =>
+      e.published &&
+      !e.cancelledAt &&
+      !e.archivedAt &&
+      !['Live', 'Completed'].includes(phase(e)) &&
+      clubs.some((c) => c.id === e.clubId),
+  )
+  if (edit === 'copilot')
+    return (
+      <Copilot
+        events={upcoming}
+        close={close}
+        move={(id, startsAt) => {
+          const event = upcoming.find((e) => e.id === id)
+          if (!event) return
+          const endsAt = new Date(
+            Date.parse(startsAt) + Date.parse(event.endsAt) - Date.parse(event.startsAt),
+          ).toISOString()
+          set({ ...event, startsAt, endsAt })
+        }}
+      />
+    )
   if (edit === 'plan') return <Planner clubs={clubs} review={set} close={close} />
   if (edit)
     return (
@@ -415,6 +439,11 @@ export default function Studio({ change }: { change: Change }) {
         <h1>Event studio</h1>
         {clubs.length > 0 && (
           <div className="flex gap-2 flex-wrap">
+            {upcoming.length > 0 && (
+              <Button variant="outline" onClick={() => set('copilot')}>
+                Krowd Copilot
+              </Button>
+            )}
             <Button variant="outline" onClick={() => set('plan')}>
               Plan an event
             </Button>
@@ -436,16 +465,7 @@ export default function Studio({ change }: { change: Change }) {
           </div>
         ))}
       </div>
-      <Forecast
-        events={events.filter(
-          (e) =>
-            e.published &&
-            !e.cancelledAt &&
-            !e.archivedAt &&
-            !['Live', 'Completed'].includes(phase(e)) &&
-            clubs.some((c) => c.id === e.clubId),
-        )}
-      />
+      <Forecast events={upcoming} />
       {capped.length > 0 && (
         <section className="rounded-2xl text-white bg-[#102c29] p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">

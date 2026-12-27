@@ -21,14 +21,16 @@ export async function checkVenue(
   location: string,
   start: Date,
   duration: number,
+  excludeId: string | null = null,
 ) {
   const calendar = await db.$queryRaw<Slot[]>`
     SELECT e."startsAt", e."endsAt"
     FROM "Event" e JOIN "Club" c ON c.id=e."clubId"
     WHERE c."organizationId"=${club.organizationId}::uuid
+      AND e.id IS DISTINCT FROM ${excludeId}::uuid
       AND (e.published OR c.id=${club.id}::uuid)
       AND e."cancelledAt" IS NULL AND e."archivedAt" IS NULL
-      AND lower(trim(e.location))=lower(${location})
+      AND lower(trim(e.location))=lower(trim(${location}))
       AND e."endsAt" > ${start} AND e."startsAt" < ${new Date(start.getTime() + week)}
     ORDER BY e."startsAt" LIMIT 501`
   if (calendar.length > 500) return { status: 'unchecked' as const }

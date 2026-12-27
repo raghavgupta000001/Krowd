@@ -1,3 +1,4 @@
+import type { OperationsPlan } from '@krowd/contracts'
 import {
   Controller,
   Get,
@@ -80,6 +81,28 @@ export class Reports {
       async (tx) => {
         const event = await eventStaff(tx, actor, eventId)
         if (!event.published) throw new NotFoundException()
+        // Only surface the signed-in volunteer's duty for the current schedule.
+        let assignedGate: number | undefined
+        if (
+          event.staff[0]?.role === 'VOLUNTEER' &&
+          !event.cancelledAt &&
+          !event.archivedAt &&
+          event.endsAt > new Date()
+        ) {
+          const latest = await tx.operationsApproval.findFirst({
+            where: { eventId },
+            orderBy: { revision: 'desc' },
+            select: { plan: true },
+          })
+          const plan = latest?.plan as OperationsPlan | undefined
+          if (
+            plan &&
+            plan.event.startsAt === event.startsAt.toISOString() &&
+            plan.event.endsAt === event.endsAt.toISOString() &&
+            plan.event.location === event.location
+          )
+            assignedGate = plan.duties.find((d) => d.userId === actor.user.id)?.gate
+        }
         const all = { eventId, booking: { confirmed: true } }
         const name = { contains: q, mode: 'insensitive' as const }
         const where: Prisma.RegistrationWhereInput = {
@@ -129,6 +152,7 @@ export class Reports {
             closed: !!(event.cancelledAt || event.archivedAt || event.endsAt <= new Date()),
           },
           gates,
+          assignedGate,
           canManage: event.canManage,
           total,
           pages: Math.ceil(total / take),

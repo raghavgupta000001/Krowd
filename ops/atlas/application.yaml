@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: krowd
+  namespace: argocd
+spec:
+  project: atlas
+  source:
+    repoURL: git://atlas-git.argocd.svc:9418/krowd.git
+    targetRevision: main
+    path: manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: krowd
+  syncPolicy:
+    automated: {selfHeal: true, prune: false}
+    syncOptions: [RespectIgnoreDifferences=true]
+  ignoreDifferences:
+    # HPA owns replicas. Rollouts owns service selection and traffic weights.
+    - group: argoproj.io
+      kind: Rollout
+      name: api
+      jsonPointers: [/spec/replicas]
+    - group: ""
+      kind: Service
+      jqPathExpressions:
+        - '.spec.selector."rollouts-pod-template-hash"'
+    - group: traefik.io
+      kind: TraefikService
+      name: api-traffic
+      jqPathExpressions: ['.spec.weighted.services[].weight']

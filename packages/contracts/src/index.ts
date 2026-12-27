@@ -65,3 +65,42 @@ export type TurnoutForecast = {
     evaluation: null | { count: number; neighbors: number; average: number }
   }
 }
+
+export const scenarios = ['staffing', 'gateClosure', 'fullHouse', 'offline', 'schedule'] as const
+export type Scenario = (typeof scenarios)[number]
+
+export type OperationsPlan = {
+  event: {
+    title: string
+    location: string
+    startsAt: string
+    endsAt: string
+    capacity: number | null
+  }
+  forecast: TurnoutForecast
+  waiting: number
+  venue: EventPlan['venue']
+  gates: number
+  perVolunteer: number
+  required: number
+  shortage: number
+  duties: { userId: string; name: string; gate: number }[]
+  pending: number
+  scenario: Scenario
+  source: 'rules' | 'local' | 'fallback'
+  briefing: string
+  checklist: string[]
+}
+export type PlanReview = {
+  plan: OperationsPlan
+  recipients: string[]
+  skipped: string[]
+  approval: string
+  expiresAt: string
+}
+export type ApprovedPlan = {
+  id: string
+  approvedAt: string
+  plan: OperationsPlan
+  invited: number
+}

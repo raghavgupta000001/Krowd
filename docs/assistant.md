@@ -1,5 +1,7 @@
 # Ask Krowd
 
+For an upcoming event you manage, use [Krowd Copilot](copilot.md) in Studio to check venue conflicts and prepare gate staffing. Ask Krowd on Discover handles public catalog questions.
+
 Open **Ask Krowd** on Discover to search across public college events. Try “Tech events for pairs”, “What’s open now?” or “Find a concert”. Open a result and ask “Where is it?” to check that event's venue. You can use both pages without signing in.
 
 ## How answers work

@@ -1,0 +1,9 @@
+tag: dev
+# A distinct revision allows a pod-template rollout without rebuilding the whole stack.
+revision: stable
+fault: false
+api:
+  min: 2
+  max: 3
+  cpuRequest: 300m
+  target: 65

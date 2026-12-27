@@ -19,6 +19,7 @@ type Direction = 'IN' | 'OUT'
 type Person = { id: string; name: string; team?: string; status: Direction | 'REGISTERED' }
 type Report = {
   event: { title: string; location: string; startsAt: string; endsAt: string; closed: boolean }
+  assignedGate?: number
   gates?: { gate: string; entries: number; exits: number; rejected: number }[]
   canManage: boolean
   total: number
@@ -154,6 +155,9 @@ function Desk({ id }: { id: string }) {
               {when(data.event.startsAt)} · {data.event.location}
             </p>
             <h1>{data.event.title}</h1>
+            {data.assignedGate && (
+              <p className="mb-4 text-[#c8ff60] font-bold">Your duty · Gate {data.assignedGate}</p>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/20 pt-4">
               {Object.entries({
                 Confirmed: counts.REGISTERED + counts.IN + counts.OUT,

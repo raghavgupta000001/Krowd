@@ -1,0 +1,85 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata: {name: api}
+spec:
+  replicas: {{ .Values.api.min }}
+  revisionHistoryLimit: 2
+  minReadySeconds: 3
+  progressDeadlineSeconds: 180
+  progressDeadlineAbort: true
+  selector:
+    matchLabels: {app: api}
+  strategy:
+    canary:
+      stableService: api-stable
+      canaryService: api-canary
+      trafficRouting:
+        traefik:
+          weightedTraefikServiceName: api-traffic
+      maxSurge: 1
+      maxUnavailable: 0
+      scaleDownDelaySeconds: 15
+      steps:
+        - setWeight: 10
+        - analysis: &check
+            templates:
+              - templateName: api-errors
+            args:
+              - name: hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+        - setWeight: 50
+        - analysis: *check
+  template:
+    metadata:
+      labels: {app: api}
+      annotations:
+        krowd.local/revision: {{ .Values.revision | quote }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: api
+          image: krowd/api:{{ .Values.tag }}
+          imagePullPolicy: Never
+          {{- if .Values.fault }}
+          command: [node, "-e"]
+          args:
+            - |
+{{ .Files.Get "failure.cjs" | indent 14 }}
+          {{- else }}
+          command: [node, apps/api/dist/main.js]
+          {{- end }}
+          ports:
+            - {name: http, containerPort: 3000}
+            - {name: metrics, containerPort: 9464}
+          {{- if not .Values.fault }}
+          envFrom:
+            - secretRef: {name: api}
+          env:
+            - {name: REDIS_URL, value: "redis://redis:6379"}
+            - {name: KAFKA_BROKER, value: "kafka:9092"}
+            - {name: SURGE_ADDR, value: "surge:50051"}
+            - {name: LIVE_SCOPE, value: atlas}
+            - {name: PULSE_PORT, value: "9464"}
+            - {name: PULSE_BIND, value: "0.0.0.0"}
+          {{- end }}
+          resources:
+            requests: {cpu: {{ .Values.api.cpuRequest }}, memory: 160Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe:
+            httpGet: {path: /api/v2/health, port: http}
+            periodSeconds: 2
+            failureThreshold: 45
+          readinessProbe:
+            httpGet: {path: /api/v2/ready, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /api/v2/health, port: http}
+            timeoutSeconds: 3
+            periodSeconds: 15
+          lifecycle:
+            preStop:
+              exec: {command: [sleep, "4"]}

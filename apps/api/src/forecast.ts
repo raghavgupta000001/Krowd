@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common'
 import type { TurnoutForecast } from '@krowd/contracts'
 import { PrismaClient } from '@krowd/database'
-import { managesClub, requireAccess, type Database } from './access'
+import { managesClub, requireAccess, type Database, type Principal } from './access'
 import { Current, Sessions, type Actor } from './session'
 import { discoverable } from './event-input'
 import {
@@ -42,43 +42,49 @@ export class Forecasts {
     @Current() actor: Actor,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TurnoutForecast> {
-    return this.db.$transaction(
-      async (tx) => {
-        const now = new Date()
-        const event = await tx.event.findFirstOrThrow({
-          where: { id, ...discoverable, startsAt: { gt: now } },
-          select: { club: true, category: true, minTeamSize: true, startsAt: true, endsAt: true },
-        })
-        requireAccess(await managesClub(tx, actor, event.club))
-        const counts = await tx.registration.groupBy({
-          by: ['status'],
-          where: { eventId: id, booking: { confirmed: true } },
-          _count: true,
-        })
-        const confirmed = counts.reduce((total, c) => total + c._count, 0)
-        const arrived = confirmed - (counts.find((c) => c.status === 'REGISTERED')?._count ?? 0)
-        const history = await observations(tx, event.club.id, now)
-        const result: TurnoutForecast = {
-          confirmed,
-          arrived,
-          history: history.length,
-          minimumConfirmed,
-          minimumHistory,
-          prediction: null,
-        }
-        const rate = estimate({ ...event, confirmed, teams: event.minTeamSize > 1 }, history)
-        if (rate === null) return result
-        const evaluation = backtest(history)
-        const useMean = evaluation !== null && evaluation.average <= evaluation.neighbors
-        const expected = Math.round((useMean ? clubMean(history) : rate) * confirmed)
-        result.prediction = {
-          expected: Math.min(confirmed, Math.max(arrived, expected)),
-          method: useMean ? 'average' : 'neighbors',
-          evaluation,
-        }
-        return result
-      },
-      { isolationLevel: 'RepeatableRead' },
-    )
+    return this.db.$transaction((tx) => forecastFor(tx, actor, id, new Date()), {
+      isolationLevel: 'RepeatableRead',
+    })
   }
+}
+
+// Allow the operations plan and its approval to use one consistent database snapshot.
+export async function forecastFor(
+  tx: Database,
+  actor: Principal,
+  id: string,
+  now: Date,
+): Promise<TurnoutForecast> {
+  const event = await tx.event.findFirstOrThrow({
+    where: { id, ...discoverable, startsAt: { gt: now } },
+    select: { club: true, category: true, minTeamSize: true, startsAt: true, endsAt: true },
+  })
+  requireAccess(await managesClub(tx, actor, event.club))
+  const counts = await tx.registration.groupBy({
+    by: ['status'],
+    where: { eventId: id, booking: { confirmed: true } },
+    _count: true,
+  })
+  const confirmed = counts.reduce((total, c) => total + c._count, 0)
+  const arrived = confirmed - (counts.find((c) => c.status === 'REGISTERED')?._count ?? 0)
+  const history = await observations(tx, event.club.id, now)
+  const result: TurnoutForecast = {
+    confirmed,
+    arrived,
+    history: history.length,
+    minimumConfirmed,
+    minimumHistory,
+    prediction: null,
+  }
+  const rate = estimate({ ...event, confirmed, teams: event.minTeamSize > 1 }, history)
+  if (rate === null) return result
+  const evaluation = backtest(history)
+  const useMean = evaluation !== null && evaluation.average <= evaluation.neighbors
+  const expected = Math.round((useMean ? clubMean(history) : rate) * confirmed)
+  result.prediction = {
+    expected: Math.min(confirmed, Math.max(arrived, expected)),
+    method: useMean ? 'average' : 'neighbors',
+    evaluation,
+  }
+  return result
 }

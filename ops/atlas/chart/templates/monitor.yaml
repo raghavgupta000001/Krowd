@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: metrics}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: metrics}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: metrics}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: metrics}
+subjects:
+  - {kind: ServiceAccount, name: metrics, namespace: krowd}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: metrics}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 3s
+      scrape_timeout: 2s
+    scrape_configs:
+      - job_name: api
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: [krowd]}
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_ready]
+            regex: 'api;metrics;true'
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+            target_label: revision
+---
+apiVersion: v1
+kind: Service
+metadata: {name: metrics}
+spec:
+  selector: {app: metrics}
+  ports: [{port: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: metrics}
+spec:
+  selector:
+    matchLabels: {app: metrics}
+  template:
+    metadata:
+      labels: {app: metrics}
+    spec:
+      serviceAccountName: metrics
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.retention.time=2h","--storage.tsdb.retention.size=128MB"]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 320Mi}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: 9090}
+            periodSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+      volumes:
+        - name: config
+          configMap: {name: metrics}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: {name: api-errors}
+spec:
+  args: [{name: hash}]
+  metrics:
+    - name: canary-error-rate
+      initialDelay: 24s
+      interval: 10s
+      count: 2
+      failureLimit: 0
+      successCondition: len(result) == 1 && result[0] < 0.05
+      failureCondition: len(result) != 1 || result[0] >= 0.05
+      provider:
+        prometheus:
+          address: http://metrics.krowd.svc:9090
+          query: |
+            {{- $hash := "{{args.hash}}" }}
+            (sum(increase(krowd_http_seconds_count{revision="{{ $hash }}",outcome="error"}[20s])) or vector(0))
+            /
+            (sum(increase(krowd_http_seconds_count{revision="{{ $hash }}"}[20s])) >= 10)

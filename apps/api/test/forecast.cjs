@@ -4,7 +4,7 @@ const fixture = require('../../../tests/turnout-fixture.cjs')
 module.exports = async (t, { db, agent, staff, admin, owner, visitor, volunteer, cb, a }) => {
   await t.test(
     'forecast counts confirmed arrivals in one club and withholds sparse estimates',
-    async () => {
+    async (t) => {
       const club = await db.club.create({ data: { name: 'Forecast club', organizationId: a } })
       const { upcoming, populate, sample } = await fixture(db, club.id)
       const route = (id) => '/api/v2/events/' + id + '/forecast'
@@ -28,6 +28,17 @@ module.exports = async (t, { db, agent, staff, admin, owner, visitor, volunteer,
       assert.equal(body.prediction.method, 'neighbors')
       assert.equal(body.prediction.expected, 16)
       assert.equal(body.prediction.evaluation.count, 7)
+      await require('./copilot.cjs')(t, {
+        db,
+        agent,
+        admin,
+        owner,
+        visitor,
+        volunteer,
+        upcoming,
+        outside,
+        sample,
+      })
       assert.ok(!JSON.stringify(body).includes('example.test'))
       await db.registration.updateMany({
         where: { eventId: upcoming.id, booking: { confirmed: true } },

@@ -39,6 +39,7 @@ model User {
   registrations    Registration[]
   audit            AuditLog[]
   sent             Invitation[]
+  approvals        OperationsApproval[]
 }
 
 model Session {
@@ -118,6 +119,7 @@ model Event {
   poster        Poster?
   saves         SavedEvent[]
   staff         Assignment[]
+  approvals     OperationsApproval[]
   registrations Registration[]
 
   @@index([published, startsAt, id])
@@ -298,4 +300,19 @@ model EdgeReceipt {
 
   @@id([actorId, requestId])
   @@index([eventId, receivedAt])
+}
+
+// Keep approved snapshots only. Drafts, prompts and invitation addresses stay out of the plan.
+model OperationsApproval {
+  id         String   @id @db.Uuid
+  revision   Int      @unique @default(autoincrement())
+  eventId    String   @db.Uuid
+  event      Event    @relation(fields: [eventId], references: [id])
+  actorId    String   @db.Uuid
+  actor      User     @relation(fields: [actorId], references: [id])
+  approvedAt DateTime @default(now()) @db.Timestamptz(3)
+  invited    Int
+  plan       Json
+
+  @@index([eventId, revision])
 }

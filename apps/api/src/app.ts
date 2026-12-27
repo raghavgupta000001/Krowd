@@ -1,3 +1,4 @@
+import { Copilot } from './copilot'
 import { Edge, PassSigner } from './edge'
 import { Surge } from './surge'
 import { Forecasts } from './forecast'
@@ -64,6 +65,7 @@ class HealthController {
 @Module({
   controllers: [
     Assistant,
+    Copilot,
     Planner,
     Forecasts,
     OperationsController,
